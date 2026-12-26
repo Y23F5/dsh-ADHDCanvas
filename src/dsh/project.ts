@@ -1,16 +1,11 @@
 import type { SessionEventWindow } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ChatNode, ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { TurnLocation } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm/types'
+import { blockText, splitResponse } from './activities.ts'
 import { type Turn, turnId } from '../core/turn.ts'
-
-export function blockText(blocks: readonly ContentBlock[]): string {
-  return blocks.map(block => block.type === 'text' ? block.text : block.type === 'image' ? '〔图片〕' : '').join('\n')
-}
 
 function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]): Turn {
   const input: string[] = []
-  const output: string[] = []
   let model: string | undefined
   let error: string | undefined
   for (const row of rows) {
@@ -22,8 +17,6 @@ function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]):
       case 'assistant-step': {
         const message = row.data.finalNode
         model = message?.requestConfig?.model ?? message?.providerMetadata?.model ?? model
-        const text = row.data.blocks.map(b => b.kind === 'text' ? b.text : '').join('')
-        if (text.trim()) output.push(text)
         break
       }
       case 'turn-error': error = row.data.message; break
@@ -36,7 +29,7 @@ function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]):
   return {
     id: turnId(session, location.turn), session, number: location.turn, model,
     startSeq: location.start?.seq, endSeq: location.end?.seq,
-    question: input.join('\n\n'), answer: output.join('\n\n'), error,
+    question: input.join('\n\n'), ...splitResponse(rows, !!reason), error,
     state: error ? 'error' : !reason ? 'running' : reason.kind === 'completed' ? 'done' : 'stopped',
   }
 }
@@ -67,7 +60,7 @@ export function projector(session: string) {
         cache.set(number, entry)
       }
       const { turn } = entry
-      if (turn.question || turn.answer || turn.error) turns.push(turn)
+      if (turn.question || turn.answer || turn.activity.length || turn.error) turns.push(turn)
     }
     for (const number of cache.keys()) if (!chat.timeline.turns.has(number)) cache.delete(number)
     return turns

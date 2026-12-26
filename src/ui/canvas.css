@@ -84,3 +84,16 @@
 .ac-model-menu { margin-left: auto; min-width: 0; }
 .ac-model-menu button { max-width: 100%; }
 .ac-model-menu button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ac-log { font-size: 13px; color: var(--ac-secondary); margin: 0 0 16px; }
+.ac-log summary { display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; padding: 5px 0; list-style: none; }
+.ac-log summary::before { content: ''; box-sizing: border-box; width: 6px; height: 6px; border: solid currentcolor; border-width: 1px 1px 0 0; transform: rotate(45deg); margin-inline: 2px; flex-shrink: 0; }
+.ac-log[open] > summary::before, .ac-log details[open] > summary::before { transform: rotate(135deg); }
+.ac-log summary:hover { color: var(--ac-ink); }
+.ac-log time { font: 12px/1.6 var(--dsw-font-family); font-variant-numeric: tabular-nums; color: var(--ac-weak); white-space: nowrap; }
+.ac-steps, .ac-call { padding: 0 0 0 15px; margin: 4px 0 6px 5px; border-left: 1px solid var(--ac-line); }
+.ac-log pre { margin: 4px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; font: inherit; }
+.ac-call pre { font: 12px/1.6 monospace; border-radius: 8px; background: var(--ac-hover); padding: 10px; }
+.ac-tool-target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ac-weak); }
+.ac-log [data-state=error] { color: var(--dsw-alias-state-error-primary); }
+.ac-log [data-state=running], .ac-log [data-state=preparing] { color: var(--ac-link); }

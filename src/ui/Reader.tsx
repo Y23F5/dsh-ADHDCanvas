@@ -1,4 +1,5 @@
 import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, IconCloseOutlineRegular, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { ActivityLog } from './ActivityLog.tsx'
 import type { ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
 
@@ -23,6 +24,7 @@ export function Reader({ turn, attempted, previous, next, select, close, childre
     </div>
     <div className="ac-document" key={turn.id}>
       {(turn.question || attempted) && <p className="ac-ask">{turn.question || attempted}</p>}
+      <ActivityLog steps={turn.activity} />
       {turn.answer && <MarkdownText text={turn.answer} labels={labels} streaming={turn.state === 'running'} />}
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}

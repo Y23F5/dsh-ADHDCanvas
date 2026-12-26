@@ -1,3 +1,5 @@
+import type { Activity } from './activity.ts'
+
 export type TurnId = string
 
 export type Turn = {
@@ -8,6 +10,7 @@ export type Turn = {
   endSeq?: number
   question: string
   answer: string
+  activity: Activity[]
   model?: string
   state: 'running' | 'done' | 'error' | 'stopped'
   error?: string

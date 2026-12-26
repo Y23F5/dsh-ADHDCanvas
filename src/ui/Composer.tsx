@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import {
   Button, IconBranchOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
 import { selectedModel } from '../dsh/models.ts'
 import type { Canvas } from '../dsh/board.ts'
@@ -60,6 +61,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent }: Compose
   }
   const label = stopping ? '停止回答' : branching ? '发送到新分支' : '发送问题'
   return <div className="ac-composer-box">
+    <Interaction host={canvas.host} id={session} />
     {error && <div role="alert">{error}</div>}
     <div className="ac-composer">
       <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
