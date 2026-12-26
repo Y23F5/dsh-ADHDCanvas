@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
-  Button, IconChevronLeftOutlineRegular, IconHubOutlineRegular, IconPlusOutlineRegular,
+  Button, Switch, IconChevronLeftOutlineRegular, IconHubOutlineRegular, IconPlusOutlineRegular,
   IconSearchOutlineRegular, IconListPenOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { currentSession, type SessionId } from '../dsh/contract.ts'
@@ -108,8 +108,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const path = useMemo(() => active ? pathTo(cards, active.id) : [], [cards, active?.id])
   const route = useMemo(() => new Set(path.map(c => c.turn.id)), [path])
   const pins = prefs.pins ?? none
-  const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes),
-    [cards, active?.id, prefs.folded, pathFocus, prefs.sizes])
+  const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes, prefs.answerPreview),
+    [cards, active?.id, prefs.folded, pathFocus, prefs.sizes, prefs.answerPreview])
   const expand = useCallback((id: TurnId, next?: Size) => {
     const current = store.getSnapshot()
     const sizes = { ...current.sizes }
@@ -199,6 +199,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
           <Tooltip portal side="bottom" label="在这里记便签">
             <Button size="sm" aria-label="新建便签" onClick={addNote}><IconListPenOutlineRegular /></Button>
           </Tooltip>
+          {all.length > 0 && <label className="ac-preview-switch">
+            回答预览
+            <Switch label="回答预览" checked={prefs.answerPreview ?? true}
+              onChange={answerPreview => store.set({ ...store.getSnapshot(), answerPreview })} />
+          </label>}
           {path.length > 1 && <Button size="sm" title={path[0]?.turn.question} onClick={() => select(path[0]!.turn.id)}>
             <IconBranchOutlineRegular />回到起点
           </Button>}

@@ -21,6 +21,7 @@ type NodeData = {
   question: string
   version: string
   expanded: boolean
+  showPreview: boolean
   hidden: number
   children: number
   pinned: boolean
@@ -58,9 +59,8 @@ const states = { running: '生成中', stopped: '已停止', error: '生成失�
 const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const { turn, question, version, hidden, pinned, marked, reviewed, branch } = data
   const actions = useContext(Actions)!
-  const small = useStore(s => s.transform[2] < .56)
   const full = data.expanded
-  return <div className="ac-card" data-active={selected || undefined} data-compact={(small && !full) || undefined} data-expanded={full || undefined}>
+  return <div className="ac-card" data-active={selected || undefined} data-expanded={full || undefined}>
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
       <span>{branch && !version ? '分支 · ' : ''}第 {turn.number} 轮{version}</span>
@@ -80,7 +80,7 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
       <NodeResizeControl position="bottom-right" minWidth={320} minHeight={270} maxWidth={980} maxHeight={1100}
         onResizeEnd={(_, size) => actions.expand(turn.id, { width: size.width, height: size.height })}
         className="ac-resize" />
-    </> : <p>{preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>}
+    </> : data.showPreview && <p>{preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>}
     <button type="button" className="ac-expand-node nodrag nopan" aria-label={data.expanded ? '收起卡片' : '原地展开'}
       title={data.expanded ? '收起卡片' : '原地展开'} aria-pressed={data.expanded}
       onClick={e => { e.stopPropagation(); actions.expand(turn.id) }}>
@@ -128,14 +128,14 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
-      const result: MapNode[] = cards.map<TurnNode>(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded }) => {
+      const result: MapNode[] = cards.map<TurnNode>(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded, showPreview }) => {
         const version = versions.length > 1 ? ' · 版本 ' + (versions.indexOf(turn.id) + 1) : ''
         const question = separateQuestion(turn.question, quote).text
         const item = byId.get(turn.id)
         const prev = item?.type === 'turn' ? item : undefined
         const point = focus ? position : positions[turn.id] ?? position
         const selected = active === turn.id
-        const data: NodeData = { turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
+        const data: NodeData = { turn, expanded, showPreview, question, version, hidden: hiddenCount, branch, children: children.length,
           pinned: pins.includes(turn.id), marked: markings[turn.id]?.length ?? 0, reviewed: reviewed[turn.id]?.revised }
         if (prev?.resizing) return prev
         if (prev && prev.width === size.width && prev.height === size.height && prev.selected === selected && (Object.keys(data) as (keyof NodeData)[]).every(k => prev.data[k] === data[k]) &&

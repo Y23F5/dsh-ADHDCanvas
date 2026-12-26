@@ -16,7 +16,7 @@ test('the DSH record route serializes conflicting saves and accepts a retried wr
   const post = data => route.fetch(new Request('http://localhost' + route.path, {
     method: 'POST', body: JSON.stringify(data),
   }))
-  const change = { entry: { kind: 'board', id: 's1', value: { positions: {} } }, base: null, revision: crypto.randomUUID() }
+  const change = { entry: { kind: 'board', id: 's1', value: { positions: {}, answerPreview: false } }, base: null, revision: crypto.randomUUID() }
   const responses = await Promise.all([post(change), post({ ...change, revision: crypto.randomUUID() }), post(change)])
   assert.deepEqual(responses.map(r => r.status), [204, 409, 204])
   assert.equal((await post({ ...change, entry: { ...change.entry, value: { answer: 'body' } } })).status, 400)

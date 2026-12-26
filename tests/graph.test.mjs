@@ -39,6 +39,18 @@ test('expanded cards reserve a full column and lane for their measured bounds', 
   assert.ok(c.position.y > b.position.y + b.size.height)
 })
 
+test('hiding previews compacts questions and preserves expanded answers', () => {
+  const cards = layout('main', [], new Map([['main', turns('a', 'b')]]))
+  const sizes = { b: { width: 560, height: 430 } }
+  const [a, b] = projectMap(cards, 'a', [], false, sizes, false)
+  const [normal] = projectMap(cards, 'a', [], false)
+  assert.equal(normal.showPreview, true)
+  assert.equal(a.showPreview, false)
+  assert.ok(a.size.height < normal.size.height)
+  assert.equal(b.expanded, true)
+  assert.deepEqual(b.size, sizes.b)
+})
+
 test('history starts at the earliest source, fork, saved turn or quote on each lane', () => {
   const plan = historyPlan([
     { session: 'fork', from: 'main:3', sourceSeq: 82, cut: 107 },

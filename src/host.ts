@@ -15,6 +15,7 @@ const board = z.strictObject({
   positions: z.record(id, z.strictObject({ x: z.number(), y: z.number() })),
   selected: id.optional(), history: z.record(id, index).optional(),
   folded: z.array(id).optional(), pins: z.array(id).optional(),
+  answerPreview: z.boolean().optional(),
   sizes: z.record(id, z.strictObject({ width: z.number().positive(), height: z.number().positive() })).optional(),
 })
 const link = z.strictObject({
