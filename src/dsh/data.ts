@@ -12,7 +12,6 @@ export type Preferences = {
   history?: Record<string, number>
   folded?: TurnId[]
   pins?: TurnId[]
-  answerPreview?: boolean
   sizes?: Sizes
 }
 
