@@ -6,8 +6,8 @@ import { Feed } from './feed.ts'
 import { cancel, prompt } from './send.ts'
 import { selectedModel } from './models.ts'
 
-type Phase = 'preparing' | 'auditing' | 'checking' | 'done' | 'failed' | 'cancelled'
-export type RecordRef = { id: SessionId; cut: number; phase: Phase; sourceEnd: number }
+import type { Phase, RecordRef } from './data.ts'
+import type { Storage } from './storage.ts'
 export type Review = {
   phase: Phase
   ref?: RecordRef
@@ -37,10 +37,8 @@ function reviewLane(host: Host, ref: RecordRef, signal: AbortSignal, publish: (t
   })
 }
 
-export function createReviews(host: Host) {
-  const enabled = createSnapshotStore(false, { persist: { name: 'adhdcanvas.audit' } })
-  // Only session references cross reloads. Both verdicts and all evidence stay in DSH.
-  const records = createSnapshotStore<Record<TurnId, RecordRef>>({}, { persist: { name: 'adhdcanvas.reviews' } })
+export function createReviews(host: Host, storage: Storage) {
+  const { records, enabled } = storage
   const state = createSnapshotStore<Record<TurnId, Review>>({})
   const jobs = new Map<TurnId, AbortController>()
   const awaiting = new Set<Feed>()
@@ -86,6 +84,7 @@ export function createReviews(host: Host) {
       if (ref && !disposed) {
         ref = { ...ref, phase }
         records.set({ ...records.getSnapshot(), [key]: ref })
+        storage.save({ kind: 'review', id: key, value: ref })
       }
       const audit = phase === 'done' && history[0] ? evaluate(turn.answer, history[0], history[1]) : undefined
       update(key, { phase, ref, report: history[0], check: history[1], error, live,
@@ -172,6 +171,7 @@ export function createReviews(host: Host) {
 
   function toggle(value: boolean) {
     enabled.set(value)
+    storage.save({ kind: 'audit', id: 'auto', value })
     if (!value) {
       awaiting.forEach(feed => feed.dispose())
       awaiting.clear()

@@ -1,6 +1,8 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createReviews } from './reviews.ts'
-import type { Link, Point, Sizes } from '../core/graph.ts'
+import type { Link } from '../core/graph.ts'
+import { createStorage } from './storage.ts'
+export type { Note } from './data.ts'
 import type { Anchor } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { Host, SessionId } from './contract.ts'
@@ -8,8 +10,8 @@ import type { Host, SessionId } from './contract.ts'
 export type OpenRequest = { session: SessionId; turn?: TurnId; quote?: Anchor; seq?: number }
 
 export function createCanvas(host: Host) {
-  const links = createSnapshotStore<Link[]>([], { persist: { name: 'adhdcanvas.links' } })
-  const marks = createSnapshotStore<Record<TurnId, Anchor[]>>({}, { persist: { name: 'adhdcanvas.marks' } })
+  const storage = createStorage()
+  const { links, marks } = storage
   const quotes = createSnapshotStore<Record<TurnId, Anchor>>({})
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
@@ -26,6 +28,7 @@ export function createCanvas(host: Host) {
     const next = { ...map, [id]: others.length === list.length ? list.concat(anchor) : others }
     if (!next[id]?.length) delete next[id]
     marks.set(next)
+    storage.save({ kind: 'marks', id, value: next[id] ?? [] })
   }
 
   function quote(id: TurnId, anchor?: Anchor) {
@@ -35,8 +38,11 @@ export function createCanvas(host: Host) {
     quotes.set(next)
   }
 
-  function remember(link: Link) {
-    links.set(links.getSnapshot().concat(link))
+  function remember(item: Omit<Link, 'created'>) {
+    const current = links.getSnapshot()
+    const link = { ...item, created: Math.max(Date.now(), (current.at(-1)?.created ?? 0) + 1) }
+    links.set(current.concat(link))
+    storage.save({ kind: 'link', id: link.session, value: link })
   }
 
   function createInWorkspace(source?: SessionId) {
@@ -46,24 +52,7 @@ export function createCanvas(host: Host) {
     })
   }
 
-  return { host, reviews: createReviews(host), links, marks, quotes, toggleMark, quote, requested, drafts, submitted, rootOf, remember, createInWorkspace }
+  return { host, storage, reviews: createReviews(host, storage), links, marks, quotes, toggleMark, quote, requested, drafts, submitted, rootOf, remember, createInWorkspace }
 }
 
 export type Canvas = ReturnType<typeof createCanvas>
-
-export type Note = { id: string; from?: TurnId; text: string }
-
-export type Preferences = {
-  notes?: Note[]
-  positions: Record<TurnId, Point>
-  selected?: TurnId
-  history?: Record<string, number>
-  folded?: TurnId[]
-  pins?: TurnId[]
-  sizes?: Sizes
-}
-
-export function boardPreferences(id: string) {
-  return createSnapshotStore<Preferences>(
-    { positions: {} }, { persist: { name: 'adhdcanvas.board.' + id } })
-}

@@ -4,7 +4,7 @@ import {
   IconSearchOutlineRegular, IconListPenOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { currentSession, type SessionId } from '../dsh/contract.ts'
-import { boardPreferences, type Canvas, type OpenRequest, type Note } from '../dsh/board.ts'
+import type { Canvas, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
 import { expandedSize, layout, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, withoutQuote } from '../core/quote.ts'
@@ -50,7 +50,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   running: SessionId[]
   onFocus: (id: SessionId) => void
 }) {
-  const store = useMemo(() => boardPreferences(root), [root])
+  const store = canvas.storage.board(root)
   const prefs = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const [focus, focusOn] = useState<string>(() => request?.session ??
     links.find(l => prefs.selected?.startsWith(l.session + ':'))?.session ?? root)
@@ -212,7 +212,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
 }
 
 export function CanvasPanel({ canvas }: { canvas: Canvas }) {
-  const { host } = canvas
+  const { host, storage } = canvas
+  const status = useSyncExternalStore(storage.status.subscribe, storage.status.getSnapshot)
   const list = useSyncExternalStore(host.sessions.list.subscribe, host.sessions.list.getSnapshot)
   const links = useSyncExternalStore(canvas.links.subscribe, canvas.links.getSnapshot)
   const [request, open] = useState(() => canvas.requested.getSnapshot())
@@ -255,10 +256,14 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
       <Tooltip label="新建画布" portal side="bottom">
         <Button size="sm" aria-label="新建画布" disabled={busy} onClick={() => void create()}><IconPlusOutlineRegular /></Button>
       </Tooltip>
-      <ReviewSwitch canvas={canvas} />
+      {status.ready && <ReviewSwitch canvas={canvas} />}
     </header>
+    {status.error && <div className="ac-save-status" role="alert">
+      {status.error}
+      {!status.conflict && <Button size="sm" onClick={storage.retry}>重试</Button>}
+    </div>}
     {error && <div role="alert">{error}</div>}
-    {root ? <Board canvas={canvas} key={root + ':' + (request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
+    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
       <div className="ac-empty"><IconHubOutlineRegular size={32} />
         <Button variant="primary" disabled={busy} onClick={() => void create()}>新建对话</Button>
       </div>}

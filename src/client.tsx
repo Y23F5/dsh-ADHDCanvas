@@ -13,6 +13,7 @@ const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {
   const canvas = createCanvas(ctx)
+  ctx.effect(canvas.storage.start, 'Canvas storage')
   ctx.effect(() => canvas.reviews.dispose, 'Canvas checks')
   ctx.effect(() => {
     const style = document.createElement('style')

@@ -3,6 +3,7 @@ import type { Turn, TurnId } from './turn.ts'
 
 export type Point = { x: number; y: number }
 export type Link = {
+  created: number
   root: string
   session: string
   from: TurnId

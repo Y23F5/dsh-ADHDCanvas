@@ -12,10 +12,11 @@ const { metafile } = await build({
     ',factory:require=>{const module={exports:{}};const exports=module.exports;' },
   footer: { js: 'return module.exports}});' },
 })
-await build({ entryPoints: ['src/host.ts'], outfile: 'dist/host.js', platform: 'node', format: 'esm' })
+const host = await build({ entryPoints: ['src/host.ts'], outfile: 'dist/host.js', platform: 'node', format: 'esm',
+  bundle: true, target: 'node22', minify: true, metafile: true, external: ['@deepseek-ai/*'] })
 
 const vendors = new Map()
-for (const [file, input] of Object.entries(metafile.outputs['dist/client.js'].inputs)) {
+for (const [file, input] of Object.entries({ ...metafile.outputs['dist/client.js'].inputs, ...host.metafile.outputs['dist/host.js'].inputs })) {
   if (!file.startsWith('node_modules/') || !input.bytesInOutput) continue
   let root = dirname(file)
   while (root !== '.') {

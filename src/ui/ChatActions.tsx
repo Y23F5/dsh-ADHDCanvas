@@ -26,6 +26,7 @@ function Selection({ canvas, session, panel, readText, clearSelection, dismiss }
   canvas: Canvas; session: SessionId; panel: MainPanelId
 }) {
   const marks = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
+  const status = useSyncExternalStore(canvas.storage.status.subscribe, canvas.storage.status.getSnapshot)
   const [, update] = useState(0)
   useEffect(() => {
     const change = () => update(n => n + 1)
@@ -33,7 +34,7 @@ function Selection({ canvas, session, panel, readText, clearSelection, dismiss }
     return () => document.removeEventListener('selectionchange', change)
   }, [])
   const selected = currentSelection()
-  if (!selected) return null
+  if (!selected || !status.ready) return null
   const target = source(canvas, session, selected.turn)
   const { anchor } = selected
   const marked = marks[target.turn]?.some(m => m.offset === anchor.offset && m.text === anchor.text)
