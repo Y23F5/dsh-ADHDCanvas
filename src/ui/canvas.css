@@ -151,7 +151,23 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-card[data-expanded] { display: flex; flex-direction: column; }
 .ac-card[data-expanded] > strong { flex: none; }
 .ac-document.ac-inline { padding: 12px 2px; margin: 8px 0; border-top: 1px solid var(--ac-line); cursor: text; }
-.ac-card .ac-continue { align-self: flex-end; margin-right: 6px; }
+.ac-card-actions { display: flex; gap: 8px; justify-content: flex-end; margin-right: 6px; }
+.ac-branch { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid var(--ac-link); border-radius: var(--dsw-radius-lg); background: var(--ac-card); box-shadow: var(--ac-shadow); }
+.ac-branch:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac-link) 12%, transparent), var(--ac-shadow); }
+.ac-branch-title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 550; padding: 10px 10px 8px 15px; }
+.ac-branch-title > svg { color: var(--ac-link); }
+.ac-branch-title span { font-weight: 400; font-size: 12px; color: var(--ac-weak); }
+.ac-branch-title button:first-of-type { margin-left: auto; }
+.ac-branch-content, .ac-branch .ac-composer-box, .ac-branch .ac-composer { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ac-branch .ac-composer-box { padding: 0 14px 12px; }
+.ac-branch .ac-composer-box > [role=alert] { max-height: 42px; overflow: auto; font-size: 13px; overflow-wrap: anywhere; }
+.ac-branch .ac-composer { padding: 0; box-shadow: none; border: 0; background: transparent; border-radius: 0; }
+.ac-branch .ac-composer textarea { flex: 1; min-height: 42px; max-height: none; field-sizing: fixed; padding: 6px 3px; user-select: text; }
+.ac-branch .ac-composer-bar { border-top: 1px solid var(--ac-line); padding-top: 9px; }
+.ac-branch .ac-quotation { margin: 0; }
+.ac-branch .ac-quotation > span { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ac-branch .ac-correction > span { max-height: 36px; }
+.ac-branch .ac-model-menu { max-width: 62%; }
 .ac-panel .react-flow__resize-control.ac-resize { background: transparent; width: 16px; height: 16px; border: none; border-bottom: 2px solid var(--ac-weak); border-right: 2px solid var(--ac-weak); border-bottom-right-radius: 10px; transform: translate(-11px,-11px); }
 
 .ac-note { box-sizing: border-box; height: 100%; background: color-mix(in srgb, var(--ac-card), #edb632 8%); box-shadow: var(--ac-shadow); border: 1px solid color-mix(in srgb, var(--ac-line), #d5922755 62%); border-radius: var(--dsw-radius-lg); display: flex; flex-direction: column; padding: 8px 12px; }

@@ -4,7 +4,8 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
-import type { Canvas, Note } from '../dsh/board.ts'
+import type { BranchDraft, Canvas, Note } from '../dsh/board.ts'
+import type { AskBranch } from './Answer.tsx'
 import type { SessionId } from '../dsh/contract.ts'
 import { correctionQuote } from '../core/quote.ts'
 import { evaluate } from '../core/review.ts'
@@ -18,28 +19,34 @@ export type ComposerProps = {
   leaf: boolean
   running: boolean
   sent: (id: SessionId) => void
+  branch?: BranchDraft
+  onAsk?: AskBranch
   note?: Note
-  consumed: () => void
+  consumed?: () => void
 }
 
-export function Composer({ canvas, session, turn, leaf, running, sent, note, consumed }: ComposerProps) {
-  const key = turn?.id ?? session
-  const [draft, setDraft] = useState(canvas.drafts.get(key) ?? (turn?.state === 'error' && !turn.question ? canvas.submitted.get(session)?.text ?? '' : ''))
-  const [fork, setFork] = useState(false)
-  const [omit, omitCorrection] = useState(false)
-  const review = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)[key]
+export function Composer({ canvas, session, turn, leaf, running, sent, branch, onAsk, note, consumed }: ComposerProps) {
+  const source = turn?.id ?? session
+  const key = branch?.id ?? source
+  const [draft, setDraft] = useState(() => canvas.drafts.get(key) ?? (!branch && turn?.state === 'error' && !turn.question ? canvas.submitted.get(session)?.text ?? '' : ''))
+  const [omit, setOmit] = useState(!!branch?.omitCorrection)
+  function omitCorrection(value: boolean) {
+    setOmit(value)
+    if (branch) canvas.updateBranch(key, { omitCorrection: value })
+  }
+  const review = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)[source]
   const correction = useMemo(() => {
     if (omit || !turn || !review?.revised || !review.report) return ''
     const audit = evaluate(turn.answer, review.report, review.check)
     return audit.status === 'revised' ? correctionQuote(audit.edits) : ''
   }, [omit, turn, review])
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const [busy, setPending] = useState(false)
+  const pending = busy || !!branch?.sending || !!branch?.target
   const lock = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
-  const quote = useSyncExternalStore(canvas.quotes.subscribe, canvas.quotes.getSnapshot)[key]
-  useEffect(() => { if (quote) input.current?.focus() }, [quote])
-  const branching = !!turn && (!!quote || fork || !leaf)
+  const quote = branch?.quote
+  const branching = !!turn && (!!branch || !leaf)
   const stopping = running && !branching
 
   function change(value: string) {
@@ -53,16 +60,16 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
     if (note && note !== lastNote.current) {
       lastNote.current = note
       change([draft, note.text].filter(Boolean).join('\n\n'))
-      setFork(true)
       input.current?.focus()
-      consumed()
+      consumed?.()
     }
   }, [note, consumed])
 
   async function send() {
-    if (lock.current || (!stopping && !draft.trim())) return
+    if (lock.current || pending || (!stopping && !draft.trim())) return
     lock.current = true
     setPending(true)
+    if (branch) canvas.updateBranch(key, { sending: true, error: undefined })
     setError('')
     try {
       if (stopping) {
@@ -73,11 +80,12 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
       const target = await submit(canvas, branching && turn
         ? { kind: 'branch', turn, quote, text }
         : { kind: 'continue', id: session, turn, text })
-      if (quote) canvas.quote(key)
-      change('')
+      if (!branch) change('')
       sent(target)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      const message = e instanceof Error ? e.message : String(e)
+      if (branch) canvas.updateBranch(key, { sending: false, error: message })
+      else setError(message)
     } finally {
       lock.current = false
       setPending(false)
@@ -85,11 +93,11 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
   }
   const label = stopping ? '停止回答' : branching ? '发送到新分支' : '发送问题'
   return <div className="ac-composer-box">
-    <Interaction host={canvas.host} id={session} />
-    {error && <div role="alert">{error}</div>}
+    {!branch && <Interaction host={canvas.host} id={session} />}
+    {(error || branch?.error) && <div role="alert">{error || branch?.error}</div>}
     <div className="ac-composer">
       {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
-        <Button size="sm" aria-label="移除引用" onClick={() => canvas.quote(key)}><IconCloseOutlineRegular /></Button>
+        <Button size="sm" aria-label="移除引用" disabled={pending} onClick={() => canvas.updateBranch(key, { quote: undefined })}><IconCloseOutlineRegular /></Button>
       </div>}
       {correction && <div className="ac-correction">
         <span>{correction.replace(/^> /gm, '').replaceAll('**', '')}</span>
@@ -99,7 +107,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
       </div>}
       {omit && review?.revised && <Button size="sm" onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
       <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
-        aria-label="输入问题" placeholder={branching ? '从这里分支提问…' : turn ? '继续追问…' : '想探索什么？'}
+        aria-label={branch ? '输入分支问题' : '输入问题'} placeholder={branching ? '从这里分支提问…' : turn ? '继续追问…' : '想探索什么？'}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
             e.preventDefault()
@@ -107,11 +115,12 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
           }
         }} />
       <div className="ac-composer-bar">
-        {turn && !running && <Button size="sm" disabled={!leaf || pending || !!quote} aria-pressed={branching}
-          title={leaf ? '保留当前路径，另开一条分支' : '此轮后面已有对话，追问将另开分支'}
-          onClick={() => { setFork(!fork); input.current?.focus() }}>
-          <IconBranchOutlineRegular />{branching ? '新分支' : '分支'}
+        {turn && onAsk && !running && <Button size="sm" disabled={pending}
+          title="在画布上新建分支"
+          onClick={() => { onAsk(turn.id, undefined, draft); change('') }}>
+          <IconBranchOutlineRegular />新分支
         </Button>}
+        {branch && pending && !branch.error && <span className="ac-subtle" role="status">{branch.target ? '等待回答…' : '发送中…'}</span>}
         <ModelMenu host={canvas.host} session={session} report={setError} locked={pending || running} />
         <Button className="ac-send" size="sm" variant="primary" aria-label={label} title={label}
           disabled={pending || (!stopping && !draft.trim())} onClick={() => void send()}>

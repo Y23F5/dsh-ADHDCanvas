@@ -43,8 +43,8 @@ function Selection({ canvas, session, panel, readText, clearSelection, dismiss }
     clearSelection()
     dismiss()
     if (!ask) return canvas.toggleMark(target.turn, anchor)
-    canvas.quote(target.turn, anchor)
-    canvas.requested.set({ ...target, quote: anchor })
+    const draft = canvas.branch(canvas.rootOf(target.session), target.turn, anchor)
+    canvas.requested.set({ ...target, draft })
     canvas.host.layout.selectPanel(panel)
   }
   return <>

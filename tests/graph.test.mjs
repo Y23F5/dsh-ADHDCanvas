@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { historyPlan, layout, pathTo, placeNotes, projectMap } from '../src/core/graph.ts'
+import { draftSize, historyPlan, layout, pathTo, placeNotes, projectMap } from '../src/core/graph.ts'
 
 const turns = (...ids) => ids.map(id => ({ id }))
 
@@ -55,4 +55,13 @@ test('notes sit beside the source, yield to adjacent cards and keep manual place
   assert.equal(notes.get('a').x, 490)
   assert.ok(notes.get('a').y > 520)
   assert.equal(notes.get('b'), manual)
+})
+
+test('branch editors clear adjacent notes and other drafts at their actual size', () => {
+  const cards = [{ id: 's', width: 408, height: 404, position: { x: 0, y: 0 } },
+    { id: 'note', width: 290, height: 200, position: { x: 820, y: 0 } }]
+  const editors = placeNotes(cards, [{ id: 'one', from: 's' }, { id: 'two', from: 's' }], {}, draftSize)
+  assert.equal(editors.get('one').x, 478)
+  assert.ok(editors.get('one').y > 200)
+  assert.ok(editors.get('two').y > editors.get('one').y + draftSize.height)
 })

@@ -8,7 +8,9 @@ import { markText, readSelection, reveal } from './ranges.ts'
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
 const empty: Anchor[] = []
 
-export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canvas; jump?: Anchor; onAsk?: () => void }) {
+export type AskBranch = (id: string, quote?: Anchor, text?: string) => void
+
+export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canvas; jump?: Anchor; onAsk: AskBranch }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pick, setPick] = useState<{ anchor: Anchor; left: number; top: number }>()
   const [focus, point] = useState<Anchor | undefined>(jump)
@@ -49,7 +51,7 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
     if (!pick) return
     window.getSelection()?.removeAllRanges()
     point(undefined)
-    if (ask) { canvas.quote(turn.id, pick.anchor); onAsk?.() }
+    if (ask) onAsk(turn.id, pick.anchor)
     else canvas.toggleMark(turn.id, pick.anchor)
   }
   return <>

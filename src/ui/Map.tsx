@@ -5,14 +5,16 @@ import {
 } from '@xyflow/react'
 import {
   Button, IconFullscreenOutlineRegular, IconGoalOutlineRegular, IconPlusOutlineRegular, Tooltip,
-  IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
+  IconBranchOutlineRegular, IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
   IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { NoteContext, Sticky, type NoteNode } from './Notes.tsx'
-import { noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
-import { Answer } from './Answer.tsx'
-import { ActivityLog } from './ActivityLog.tsx'
-import type { Canvas, Note } from '../dsh/board.ts'
+import { draftSize, noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
+import { BranchEditor, type BranchNode } from './Branch.tsx'
+import { Answer, type AskBranch } from './Answer.tsx'
+import { ActivityLog, Interaction } from './ActivityLog.tsx'
+import type { BranchDraft, Canvas, Note } from '../dsh/board.ts'
+import type { SessionId } from '../dsh/contract.ts'
 import { separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
@@ -29,10 +31,14 @@ type NodeData = {
   branch: boolean
 }
 type TurnNode = Node<NodeData, 'turn'>
-type MapNode = TurnNode | NoteNode
-const Actions = createContext<Pick<MapProps, 'fold' | 'pin' | 'canvas' | 'expand' | 'select'> | null>(null)
+type MapNode = TurnNode | NoteNode | BranchNode
+const Actions = createContext<Pick<MapProps, 'fold' | 'pin' | 'canvas' | 'expand' | 'select' | 'branch'> | null>(null)
 type MapProps = {
   cards: VisibleCard[]
+  drafts: BranchDraft[]
+  branch: AskBranch
+  newDraft?: string
+  focused: () => void
   notes: Note[]
   editing?: string
   update: (note: Note, remove?: boolean) => void
@@ -71,12 +77,18 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
       <div className="ac-document ac-inline nodrag nopan nowheel" onClick={e => e.stopPropagation()}>
         <ActivityLog steps={turn.activity} />
         {turn.answer && <Answer canvas={actions.canvas} turn={reviewed ? { ...turn, answer: reviewed } : turn}
-          onAsk={() => actions.select(turn.id)} />}
+          onAsk={actions.branch} />}
+        {turn.state === 'running' && <Interaction host={actions.canvas.host} id={turn.session as SessionId} />}
         {turn.error && <div role="alert">{turn.error}</div>}
       </div>
-      <Button className="nodrag ac-continue" size="sm" onClick={e => { e.stopPropagation(); actions.select(turn.id) }}>
-        阅读与追问 <IconRightUpOutlineRegular />
-      </Button>
+      <div className="ac-card-actions nodrag nopan" onClick={e => e.stopPropagation()}>
+        {turn.endSeq !== undefined && <Button size="sm" onClick={() => actions.branch(turn.id)}>
+          <IconBranchOutlineRegular />分支提问
+        </Button>}
+        <Button size="sm" onClick={() => actions.select(turn.id)}>
+          阅读与追问 <IconRightUpOutlineRegular />
+        </Button>
+      </div>
       <NodeResizeControl position="bottom-right" minWidth={320} minHeight={270} maxWidth={980} maxHeight={1100}
         onResizeEnd={(_, size) => actions.expand(turn.id, { width: size.width, height: size.height })}
         className="ac-resize" />
@@ -97,7 +109,7 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
   </div>
 })
 
-const nodeTypes = { turn: TurnCard, note: Sticky }
+const nodeTypes = { turn: TurnCard, note: Sticky, branch: BranchEditor }
 const options = { hideAttribution: true }
 const accessibility = {
   'node.a11yDescription.default': '按回车阅读当前节点。',
@@ -111,20 +123,22 @@ function revealAxis(start: number, size: number, min: number, max: number) {
   return Math.min(0, max - start - size)
 }
 
-function View({ cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy }: MapProps) {
+function View({ cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
+  canvas, drafts, newDraft, focused }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
   const width = useStore(s => s.width)
   const height = useStore(s => s.height)
   const ready = useStore(s => !!s.panZoom)
-  const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean }>(undefined)
+  const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean; editor?: string }>(undefined)
   const edges = useMemo<Edge[]>(() => cards.flatMap(card => card.parent ? [{
     id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
     ariaLabel: '连接到第 ' + card.turn.number + ' 轮',
     className: card.onPath ? 'ac-line-active' : '',
   }] : []).concat(notes.flatMap(n => n.from && cards.some(c => c.turn.id === n.from)
     ? [{ id: n.id, source: n.from, target: n.id, className: 'ac-note-line', style: { strokeDasharray: '3 5' }, ariaLabel: '便签来源' }]
-    : [])), [cards, notes])
+    : [])).concat(drafts.map(d => ({ id: d.id, source: d.from, target: d.id, className: 'ac-line-active',
+      style: { strokeDasharray: '6 5' }, ariaLabel: '分支提问来源' }))), [cards, notes, drafts])
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
@@ -159,9 +173,25 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
             ariaLabel: '画布便签', position: prev?.dragging ? prev.position : point })
         }
       }
+      if (drafts.length) {
+        const placed = placeNotes(result, drafts, Object.fromEntries(drafts.flatMap(d => d.position ? [[d.id, d.position]] : [])), draftSize)
+        for (const draft of drafts) {
+          const source = cards.find(c => c.turn.id === draft.from)!.turn
+          const prev = byId.get(draft.id)
+          const position = prev?.dragging ? prev.position : placed.get(draft.id)!
+          const focusInput = newDraft === draft.id
+          if (prev?.type === 'branch' && prev.data.draft === draft && prev.data.source === source &&
+            prev.data.focusInput === focusInput && prev.position.x === position.x && prev.position.y === position.y) {
+            result.push(prev)
+          } else {
+            result.push({ ...prev, ...draftSize, id: draft.id, type: 'branch', position, ariaLabel: '分支提问',
+              data: { canvas, draft, source, focusInput, focused } })
+          }
+        }
+      }
       return previous.length === result.length && result.every((item, i) => item === previous[i]) ? previous : result
     })
-  }, [setNodes, cards, active, positions, pins, markings, reviewed, focus, notes, editing])
+  }, [setNodes, cards, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
   const center = useCallback((animated: boolean) => {
     const node = active ? flow.getNode(active) : undefined
     if (!node) return
@@ -171,6 +201,16 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   useEffect(() => {
     if (!width || !height || !ready || !nodes.length) return
     const last = viewport.current
+    const editor = nodes.findLast((n): n is BranchNode => n.type === 'branch' && n.data.focusInput)
+    if (editor && last?.editor !== editor.id) {
+      viewport.current = { width, height, active, focus, count: nodes.length, manual: !!Object.keys(positions).length, editor: editor.id }
+      const source = nodes.find(n => n.id === editor.data.draft.from)
+      const scale = Math.max(.18, Math.min(1, (width - 48) / draftSize.width, (height - 136) / draftSize.height))
+      const left = source ? Math.max(source.position.x, editor.position.x + draftSize.width - (width - 48) / scale) : editor.position.x
+      void flow.setCenter((left + editor.position.x + draftSize.width) / 2, editor.position.y + draftSize.height / 2,
+        { zoom: scale, duration: last ? duration() : 0 })
+      return
+    }
     if (last && last.width === width && last.height === height && last.active === active &&
         last.focus === focus && last.count === nodes.length && last.manual === !!Object.keys(positions).length) return
     if (active && !nodes.some(n => n.id === active)) return
@@ -207,7 +247,8 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   return <ReactFlow<MapNode>
     nodeTypes={nodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange}
     onNodeClick={(_, n) => { if (n.type === 'turn') select(n.id) }}
-    nodesDraggable={!focus} onNodeDragStop={(_, n) => moved(n.id, n.position)}
+    nodesDraggable={!focus} onNodeDragStop={(_, n) => n.type === 'branch'
+      ? canvas.updateBranch(n.id, { position: n.position }) : moved(n.id, n.position)}
     nodesFocusable elementsSelectable={false} edgesReconnectable={false} selectionOnDrag={false}
     onKeyDown={e => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node')?.dataset.id
@@ -256,7 +297,8 @@ export function CanvasMap(props: MapProps) {
   const select = useCallback((id: TurnId) => handlers.current.select(id), [])
   const fold = useCallback((id: TurnId) => handlers.current.fold(id), [])
   const ask = useCallback((note: Note) => handlers.current.ask(note), [])
-  const actions = useMemo(() => ({ canvas, expand, fold, pin, select }), [canvas, expand, fold, pin, select])
+  const branch = useCallback<AskBranch>((...args) => handlers.current.branch(...args), [])
+  const actions = useMemo(() => ({ canvas, expand, fold, pin, select, branch }), [canvas, expand, fold, pin, select, branch])
   const tools = useMemo(() => ({ update, ask, select }), [update, ask, select])
   return <Actions.Provider value={actions}><NoteContext.Provider value={tools}>
     <ReactFlowProvider><View {...props} /></ReactFlowProvider>

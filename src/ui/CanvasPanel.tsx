@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconChevronLeftOutlineRegular, IconHubOutlineRegular, IconPlusOutlineRegular,
   IconSearchOutlineRegular, IconListPenOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
@@ -6,7 +6,7 @@ import {
 import { currentSession, type SessionId } from '../dsh/contract.ts'
 import type { Canvas, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
-import { expandedSize, layout, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
+import { draftSize, expandedSize, layout, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { SessionMenu } from './SessionMenu.tsx'
@@ -80,9 +80,15 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string>()
   const [composing, compose] = useState<Note>()
-  const [jump, reveal] = useState(request?.quote)
-  const [reading, read] = useState(!!request?.turn)
-  const { histories, older } = useThreads(canvas.host, root, links, focus, running, prefs.history, request)
+  const [jump, reveal] = useState<Anchor>()
+  const [reading, read] = useState(!!request?.turn && !request.draft)
+  const [newDraft, locateDraft] = useState(request?.draft)
+  const focused = useCallback(() => locateDraft(undefined), [])
+  const branches = useSyncExternalStore(canvas.branches.subscribe, canvas.branches.getSnapshot)
+  // A new fork can still be empty between queue admission and the first chat event.
+  const live = useMemo(() => running.concat(branches.flatMap(d =>
+    d.root === root && d.target ? [d.target] : [])), [branches, running, root])
+  const { histories, older } = useThreads(canvas.host, root, links, focus, live, prefs.history, request)
   const history = histories.get(focus) ?? initialHistory
   useEffect(() => {
     if (focus !== root && !links.some(l => l.session === focus)) {
@@ -110,6 +116,31 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const pins = prefs.pins ?? none
   const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes),
     [cards, active?.id, prefs.folded, pathFocus, prefs.sizes])
+  const drafts = useMemo(() => {
+    const visible = new Set(all.map(c => c.turn.id))
+    return branches.filter(d => d.root === root && visible.has(d.from))
+  }, [branches, root, all])
+  // Use the first turn DSH actually emitted, including forks of earlier branches.
+  useLayoutEffect(() => {
+    for (const draft of branches) {
+      if (draft.root !== root || !draft.target) continue
+      const history = histories.get(draft.target)
+      const turn = history?.turns[0]
+      if (!turn && history?.error && draft.error !== history.error) {
+        canvas.updateBranch(draft.id, { error: history.error })
+      }
+      if (!turn) continue
+      const p = store.getSnapshot()
+      store.set({ ...p, sizes: { ...p.sizes, [turn.id]: draftSize },
+        positions: draft.position ? { ...p.positions, [turn.id]: draft.position } : p.positions,
+        folded: p.folded?.filter(id => id !== draft.from) })
+      canvas.closeBranch(draft.id)
+      if (draft.from === active?.id && !reading) {
+        focusOn(turn.session)
+        choose(turn.id)
+      }
+    }
+  }, [branches, histories, root, canvas, store, active?.id, reading])
   const expand = useCallback((id: TurnId, next?: Size) => {
     const current = store.getSnapshot()
     const sizes = { ...current.sizes }
@@ -156,6 +187,16 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       store.set({ ...prefs, folded: prefs.folded.filter(k => !ancestors.has(k)) })
     read(true)
   }
+  function branch(id: TurnId, quote?: Anchor, text?: string) {
+    const turn = cards.get(id)?.turn
+    if (!turn) return
+    editNote(undefined)
+    reveal(undefined)
+    focusOn(turn.session)
+    choose(id)
+    read(false)
+    locateDraft(canvas.branch(root, id, quote, text))
+  }
   function sent(id: SessionId) {
     editNote(undefined)
     reveal(undefined)
@@ -180,15 +221,17 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     store.set({ ...prefs, notes: [...(prefs.notes ?? []), note] })
   }
   function askNote(note: Note) {
-    if (note.from && cards.has(note.from)) select(note.from)
-    else { editNote(undefined); read(true) }
+    if (note.from && cards.has(note.from)) return branch(note.from, undefined, note.text)
+    if (active) return branch(active.id, undefined, note.text)
+    editNote(undefined)
     compose({ ...note })
   }
   const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
-    leaf={active === history.turns.at(-1)} running={history.running} sent={sent} note={composing} consumed={() => compose(undefined)} />
+    leaf={active === history.turns.at(-1)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
       {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} notes={pathFocus ? emptyNotes : prefs.notes ?? emptyNotes}
+        drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
         focus={pathFocus} toggleFocus={() => setPathFocus(!pathFocus)}
@@ -222,7 +265,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         <div className="ac-error" role="alert">这轮对话尚未载入</div>}
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
-    {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote}
+    {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
       tools={<Versions canvas={canvas} card={current} select={select} sent={sent} />}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
@@ -291,7 +334,7 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
       {!status.conflict && <Button size="sm" onClick={storage.retry}>重试</Button>}
     </div>}
     {error && <div role="alert">{error}</div>}
-    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
+    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.draft ?? request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
       <div className="ac-empty"><IconHubOutlineRegular size={32} />
         <Button variant="primary" disabled={busy} onClick={() => void create()}>新建对话</Button>
       </div>}

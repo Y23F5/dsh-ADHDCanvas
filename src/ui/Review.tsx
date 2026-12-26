@@ -4,7 +4,7 @@ import { evaluate } from '../core/review.ts'
 import type { Turn } from '../core/turn.ts'
 import type { Canvas } from '../dsh/board.ts'
 import { ActivityLog, Interaction } from './ActivityLog.tsx'
-import { Answer } from './Answer.tsx'
+import { Answer, type AskBranch } from './Answer.tsx'
 import type { Anchor } from '../core/quote.ts'
 
 export function ReviewSwitch({ canvas }: { canvas: Canvas }) {
@@ -24,7 +24,7 @@ const status = {
 }
 const verdict = { revised: '已复核修订', confirmed: '依据吻合', uncertain: '待确认 · 保留原文', candidate: '复核待完成' }
 
-export function ReviewedAnswer({ canvas, turn, jump }: { canvas: Canvas; turn: Turn; jump?: Anchor }) {
+export function ReviewedAnswer({ canvas, turn, jump, onAsk }: { canvas: Canvas; turn: Turn; jump?: Anchor; onAsk: AskBranch }) {
   const { reviews, host } = canvas
   const review = useSyncExternalStore(reviews.state.subscribe, reviews.state.getSnapshot)[turn.id]
   const ref = useSyncExternalStore(reviews.records.subscribe, reviews.records.getSnapshot)[turn.id]
@@ -61,7 +61,7 @@ export function ReviewedAnswer({ canvas, turn, jump }: { canvas: Canvas; turn: T
         {ref && <Button size="sm" onClick={() => host.uiWorkspace.openSession(ref.id)}>在 DSH 查看完整记录</Button>}
       </details>
     </div>}
-    {turn.answer && <Answer turn={display} canvas={canvas} jump={jump} />}
+    {turn.answer && <Answer turn={display} canvas={canvas} jump={jump} onAsk={onAsk} />}
     {canStart && !review && ref && <span className="ac-subtle">载入核实记录…</span>}
   </>
 }

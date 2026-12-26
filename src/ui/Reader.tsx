@@ -3,10 +3,11 @@ import { ActivityLog } from './ActivityLog.tsx'
 import type { ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
 import { ReviewedAnswer } from './Review.tsx'
+import type { AskBranch } from './Answer.tsx'
 import { type Anchor, separateQuestion } from '../core/quote.ts'
 import type { Canvas } from '../dsh/board.ts'
 
-export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, next, select, close, children }: {
+export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, next, select, onAsk, close, children }: {
   canvas: Canvas
   turn: Turn
   tools: ReactNode
@@ -17,6 +18,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
   previous?: Turn
   next?: Turn
   select: (id: string, anchor?: Anchor) => void
+  onAsk: AskBranch
   close: () => void
 }) {
   const question = separateQuestion(turn.question || attempted || '', quote)
@@ -34,7 +36,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
       {question.correction && <div className="ac-correction">{question.correction.replace(/^> /gm, '').replaceAll('**', '')}</div>}
       {question.text && <p className="ac-ask">{question.text}</p>}
       <ActivityLog steps={turn.activity} />
-      <ReviewedAnswer turn={turn} canvas={canvas} jump={jump} />
+      <ReviewedAnswer turn={turn} canvas={canvas} jump={jump} onAsk={onAsk} />
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}
       {turn.error && <div role="alert">{turn.error}</div>}

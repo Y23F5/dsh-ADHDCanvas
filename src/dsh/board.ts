@@ -1,18 +1,29 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createReviews } from './reviews.ts'
-import type { Link } from '../core/graph.ts'
+import type { Link, Point } from '../core/graph.ts'
 import { createStorage } from './storage.ts'
 export type { Note } from './data.ts'
 import type { Anchor } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { Host, SessionId } from './contract.ts'
 
-export type OpenRequest = { session: SessionId; turn?: TurnId; quote?: Anchor; seq?: number }
+export type OpenRequest = { session: SessionId; turn?: TurnId; draft?: string; seq?: number }
+export type BranchDraft = {
+  id: string
+  root: string
+  from: TurnId
+  quote?: Anchor
+  position?: Point
+  target?: SessionId
+  sending?: boolean
+  error?: string
+  omitCorrection?: boolean
+}
 
 export function createCanvas(host: Host) {
   const storage = createStorage()
   const { links, marks } = storage
-  const quotes = createSnapshotStore<Record<TurnId, Anchor>>({})
+  const branches = createSnapshotStore<BranchDraft[]>([])
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
   const drafts = new Map<string, string>()
@@ -31,11 +42,20 @@ export function createCanvas(host: Host) {
     storage.save({ kind: 'marks', id, value: next[id] ?? [] })
   }
 
-  function quote(id: TurnId, anchor?: Anchor) {
-    const next = { ...quotes.getSnapshot() }
-    if (anchor) next[id] = anchor
-    else delete next[id]
-    quotes.set(next)
+  function branch(root: string, from: TurnId, quote?: Anchor, text?: string) {
+    const id = 'draft-' + crypto.randomUUID()
+    if (text) drafts.set(id, text)
+    branches.set([...branches.getSnapshot(), { id, root, from, quote }])
+    return id
+  }
+
+  function updateBranch(id: string, patch: Partial<Omit<BranchDraft, 'id' | 'root' | 'from'>>) {
+    branches.set(branches.getSnapshot().map(d => d.id === id ? { ...d, ...patch } : d))
+  }
+
+  function closeBranch(id: string) {
+    drafts.delete(id)
+    branches.set(branches.getSnapshot().filter(d => d.id !== id))
   }
 
   function remember(item: Omit<Link, 'created'>) {
@@ -52,7 +72,8 @@ export function createCanvas(host: Host) {
     })
   }
 
-  return { host, storage, reviews: createReviews(host, storage), links, marks, quotes, toggleMark, quote, requested, drafts, submitted, rootOf, remember, createInWorkspace }
+  return { host, storage, reviews: createReviews(host, storage), links, marks, toggleMark, requested, drafts,
+    branches, branch, updateBranch, closeBranch, submitted, rootOf, remember, createInWorkspace }
 }
 
 export type Canvas = ReturnType<typeof createCanvas>
