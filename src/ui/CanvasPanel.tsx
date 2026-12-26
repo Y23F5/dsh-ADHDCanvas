@@ -111,6 +111,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     const hiding = !ids.includes(id) || (route.has(id) && active?.id !== id)
     store.set({ ...current, folded: hiding ? [...new Set([...ids, id])] : ids.filter(i => i !== id) })
     if (hiding && active && active.id !== id && route.has(id)) {
+      editNote(undefined)
       focusOn(cards.get(id)!.turn.session)
       choose(id)
       reveal(undefined)
@@ -127,9 +128,10 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     if (prefs.selected !== active.id || prefs.history !== history) store.set({ ...prefs, history, selected: active.id })
   }, [active, selected, store])
   function select(id: TurnId, anchor?: Anchor) {
-    reveal(anchor)
     const turn = cards.get(id)?.turn
     if (!turn) return
+    editNote(undefined)
+    reveal(anchor)
     focusOn(turn.session)
     choose(turn.id)
     const ancestors = new Set(pathTo(cards, id).slice(0, -1).map(c => c.turn.id))
@@ -138,6 +140,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     read(true)
   }
   function sent(id: SessionId) {
+    editNote(undefined)
     reveal(undefined)
     focusOn(id)
     choose(undefined)
@@ -147,6 +150,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     const p = store.getSnapshot()
     const notes = (p.notes ?? []).filter(n => !remove || n.id !== note.id).map(n => n.id === note.id ? note : n)
     if (!remove) return store.set({ ...p, notes })
+    editNote(id => id === note.id ? undefined : id)
     const positions = { ...p.positions }
     delete positions[note.id]
     store.set({ ...p, positions, notes })
@@ -160,8 +164,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }
   function askNote(note: Note) {
     if (note.from && cards.has(note.from)) select(note.from)
-    else read(true)
-    editNote(undefined)
+    else { editNote(undefined); read(true) }
     compose({ ...note })
   }
   const composer = <Composer key={active?.id ?? session} canvas={canvas} session={session} turn={active}
