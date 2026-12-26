@@ -40,3 +40,18 @@ export function withoutQuote(question: string, anchor?: Anchor) {
   const prefix = withQuote('', anchor)
   return question.startsWith(prefix) ? question.slice(prefix.length) : question
 }
+
+export function correctionQuote(edits: readonly { before: string; after: string }[]) {
+  const flat = (s: string) => s.trim().replace(/\s+/g, ' ')
+  return edits.map(edit => '> 上轮修订 · ' + flat(edit.before) + ' → ' + flat(edit.after)).join('\n')
+}
+
+export function separateQuestion(question: string, anchor?: Anchor) {
+  const text = withoutQuote(question, anchor)
+  const end = text.indexOf('\n\n')
+  const prefix = text.slice(0, end)
+  if (end <= 0 || !prefix.split('\n').every(line => line.startsWith('> 上轮修订 · ') && line.includes(' → '))) {
+    return { text }
+  }
+  return { text: text.slice(end + 2), correction: prefix }
+}

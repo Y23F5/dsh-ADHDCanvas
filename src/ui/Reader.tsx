@@ -3,7 +3,7 @@ import { ActivityLog } from './ActivityLog.tsx'
 import type { ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
 import { ReviewedAnswer } from './Review.tsx'
-import { type Anchor, withoutQuote } from '../core/quote.ts'
+import { type Anchor, separateQuestion } from '../core/quote.ts'
 import type { Canvas } from '../dsh/board.ts'
 
 export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, next, select, close, children }: {
@@ -19,6 +19,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
   select: (id: string, anchor?: Anchor) => void
   close: () => void
 }) {
+  const question = separateQuestion(turn.question || attempted || '', quote)
   return <aside className="ac-reader" aria-label="阅读">
     <div className="ac-reader-head">
       <Button size="sm" aria-label="上一轮" disabled={!previous} onClick={() => previous && select(previous.id)}><IconChevronLeftOutlineRegular /></Button>
@@ -30,7 +31,8 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
     <div className="ac-document" key={turn.id}>
       {quote && <button className="ac-source" title="返回原句" disabled={!previous}
         onClick={() => previous && select(previous.id, quote)}>↖ {quote.text}</button>}
-      {(turn.question || attempted) && <p className="ac-ask">{withoutQuote(turn.question, quote) || attempted}</p>}
+      {question.correction && <div className="ac-correction">{question.correction.replace(/^> /gm, '').replaceAll('**', '')}</div>}
+      {question.text && <p className="ac-ask">{question.text}</p>}
       <ActivityLog steps={turn.activity} />
       <ReviewedAnswer turn={turn} canvas={canvas} jump={jump} />
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}

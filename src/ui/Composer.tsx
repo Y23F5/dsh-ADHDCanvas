@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconBranchOutlineRegular, IconCloseOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -6,6 +6,8 @@ import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
 import type { Canvas, Note } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
+import { correctionQuote } from '../core/quote.ts'
+import { evaluate } from '../core/review.ts'
 import { cancel, submit } from '../dsh/send.ts'
 import type { Turn } from '../core/turn.ts'
 
@@ -24,6 +26,13 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
   const key = turn?.id ?? session
   const [draft, setDraft] = useState(canvas.drafts.get(key) ?? (turn?.state === 'error' && !turn.question ? canvas.submitted.get(session)?.text ?? '' : ''))
   const [fork, setFork] = useState(false)
+  const [omit, omitCorrection] = useState(false)
+  const review = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)[key]
+  const correction = useMemo(() => {
+    if (omit || !turn || !review?.revised || !review.report) return ''
+    const audit = evaluate(turn.answer, review.report, review.check)
+    return audit.status === 'revised' ? correctionQuote(audit.edits) : ''
+  }, [omit, turn, review])
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const lock = useRef(false)
@@ -60,7 +69,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
         await cancel(canvas.host, session)
         return
       }
-      const text = draft.trim()
+      const text = [correction, draft.trim()].filter(Boolean).join('\n\n')
       const target = await submit(canvas, branching && turn
         ? { kind: 'branch', turn, quote, text }
         : { kind: 'continue', id: session, turn, text })
@@ -82,6 +91,13 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
       {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
         <Button size="sm" aria-label="移除引用" onClick={() => canvas.quote(key)}><IconCloseOutlineRegular /></Button>
       </div>}
+      {correction && <div className="ac-correction">
+        <span>{correction.replace(/^> /gm, '').replaceAll('**', '')}</span>
+        <Button size="sm" title="本次提问移除修订" aria-label="移除修订" onClick={() => omitCorrection(true)}>
+          <IconCloseOutlineRegular />
+        </Button>
+      </div>}
+      {omit && review?.revised && <Button size="sm" onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
       <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
         aria-label="输入问题" placeholder={branching ? '从这里分支提问…' : turn ? '继续追问…' : '想探索什么？'}
         onKeyDown={e => {

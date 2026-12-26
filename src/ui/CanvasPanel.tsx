@@ -7,7 +7,7 @@ import { currentSession, type SessionId } from '../dsh/contract.ts'
 import type { Canvas, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
 import { expandedSize, layout, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
-import { type Anchor, withoutQuote } from '../core/quote.ts'
+import { type Anchor, separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { SessionMenu } from './SessionMenu.tsx'
 import { useThreads } from './useThreads.ts'
@@ -74,7 +74,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const markings = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
   const turns = useMemo(() => [...cards.values()].map(c => ({
-    ...c.turn, question: withoutQuote(c.turn.question, c.quote),
+    ...c.turn, question: separateQuestion(c.turn.question, c.quote).text,
     answer: reviews[c.turn.id]?.revised ?? c.turn.answer,
   })), [cards, reviews])
   useEffect(() => {
@@ -87,6 +87,10 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const path = useMemo(() => active ? pathTo(cards, active.id) : [], [cards, active?.id])
   const route = useMemo(() => new Set(path.map(c => c.turn.id)), [path])
   const pins = prefs.pins ?? none
+  function title(id: TurnId) {
+    const card = cards.get(id)
+    return card && separateQuestion(card.turn.question, card.quote).text
+  }
   const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes),
     [cards, active?.id, prefs.folded, pathFocus, prefs.sizes])
   const expand = useCallback((id: TurnId, next?: Size) => {
@@ -182,7 +186,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
             anchor={<Button size="sm" aria-label="固定节点列表" onClick={() => openPins(!pinsOpen)}>
               <IconPinOutlineRegular />{pins.length}
             </Button>}
-            items={pins.map(id => ({ id, label: preview(cards.get(id)?.turn.question || '载入中…').slice(0, 40),
+            items={pins.map(id => ({ id, label: preview(title(id) || '载入中…').slice(0, 40),
               disabled: !cards.has(id) }))}
             onSelect={id => { select(id); openPins(false) }} />}
         </div>}
@@ -203,8 +207,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
       {current.children.length > 1 && <nav aria-label="后续分支" className="ac-trail">
-        {current.children.map(id => <button key={id} title={cards.get(id)?.turn.question}
-          onClick={() => select(id)}>{cards.get(id)?.turn.question}</button>)}
+        {current.children.map(id => <button key={id} title={title(id)}
+          onClick={() => select(id)}>{title(id)}</button>)}
       </nav>}
       {composer}
     </Reader>}

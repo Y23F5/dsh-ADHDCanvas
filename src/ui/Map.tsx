@@ -13,7 +13,7 @@ import { noteSize, placeNotes, type Size, type VisibleCard, type Point } from '.
 import { Answer } from './Answer.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
 import type { Canvas, Note } from '../dsh/board.ts'
-import { withoutQuote } from '../core/quote.ts'
+import { separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
 type NodeData = {
@@ -124,7 +124,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
       const byId = new Map(previous.map(node => [node.id, node]))
       const result: MapNode[] = cards.map<TurnNode>(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded }) => {
         const version = versions.length > 1 ? ' · 版本 ' + (versions.indexOf(turn.id) + 1) : ''
-        const question = withoutQuote(turn.question, quote)
+        const question = separateQuestion(turn.question, quote).text
         const item = byId.get(turn.id)
         const prev = item?.type === 'turn' ? item : undefined
         const point = focus ? position : positions[turn.id] ?? position
