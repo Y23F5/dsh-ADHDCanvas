@@ -3,6 +3,7 @@ import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, 
 import type { Card } from '../core/graph.ts'
 import type { Canvas } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
+import { ReviewAction } from './Review.tsx'
 import { regenerate } from '../dsh/send.ts'
 
 export function Versions({ canvas, card, sent, select }: {
@@ -38,6 +39,7 @@ export function Versions({ canvas, card, sent, select }: {
         <IconRefreshOutlineRegular />{busy ? '准备中…' : '重新生成'}
       </Button>
     </Tooltip>}
+    <ReviewAction turn={turn} canvas={canvas} />
     {versions.length > 1 && <div className="ac-versions" aria-label="回答版本">
       <Button size="sm" aria-label="上一版" disabled={!index} onClick={() => select(versions[index - 1]!)}>
         <IconChevronLeftOutlineRegular />

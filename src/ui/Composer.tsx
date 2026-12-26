@@ -51,7 +51,9 @@ export function Composer({ canvas, session, turn, leaf, running, sent }: Compose
       }
       const model = branching ? await selectedModel(canvas.host, session) : null
       const target = branching && turn ? await branch(canvas, turn, quote) : session
-      await prompt(canvas.host, target, withQuote(draft.trim(), quote), model)
+      const question = withQuote(draft.trim(), quote)
+      await prompt(canvas.host, target, question, model)
+      canvas.reviews.watch(target, turn?.number ?? 0, question)
       if (quote) canvas.quote(key)
       canvas.submitted.set(target, { after: turn?.number ?? 0, text: draft.trim() })
       change('')

@@ -11,6 +11,7 @@ import type { Anchor } from '../core/quote.ts'
 import { type Turn, type TurnId } from '../core/turn.ts'
 import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
+import { ReviewSwitch } from './Review.tsx'
 import { Versions } from './Versions.tsx'
 import { Reader } from './Reader.tsx'
 import { Composer } from './Composer.tsx'
@@ -25,7 +26,7 @@ function Search({ turns, active, select }: { turns: Turn[]; active: Turn; select
     <input type="search" placeholder="查找节点" aria-label="查找节点" value={query} onChange={e => search(e.target.value)}
       onKeyDown={e => {
         if (e.key === 'Escape') search('')
-        if (e.key === 'Enter' && matches.length) select(matches[(matches.indexOf(active) + 1) % matches.length]!.id)
+        if (e.key === 'Enter' && matches.length) select(matches[(matches.findIndex(t => t.id === active.id) + 1) % matches.length]!.id)
       }} />
     {needle && <small>{matches.length}</small>}
     {needle && !!matches.length && <div className="ac-results">
@@ -59,7 +60,14 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }, [focus, root, links])
   const cards = useMemo(() => layout(root, links, new Map([...histories].map(([id, h]) => [id, h.turns]))),
     [root, links, histories])
-  const all = useMemo(() => [...cards.values()], [cards])
+  const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
+  const all = useMemo(() => [...cards.values()].map(c => {
+    const revised = reviews[c.turn.id]?.revised
+    return revised ? { ...c, turn: { ...c.turn, answer: revised } } : c
+  }), [cards, reviews])
+  useEffect(() => {
+    for (const { turn } of cards.values()) canvas.reviews.load(turn)
+  }, [canvas, cards])
   const turns = useMemo(() => all.map(c => c.turn), [all])
   const requested = selected && cards.get(selected)?.turn
   const locating = selected === request?.turn && !!selected && !requested && history.loading
@@ -162,9 +170,10 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
           (canvas.rootOf(id) === id || !available.has(canvas.rootOf(id))))).map(id =>
           <option key={id} value={id}>{list.byId[id]?.displayTitle}</option>)}
       </select>}
-      <Tooltip label="新建会话" portal side="bottom">
-        <Button size="sm" aria-label="新建会话" disabled={busy} onClick={() => void create()}><IconPlusOutlineRegular /></Button>
+      <Tooltip label="新建画布" portal side="bottom">
+        <Button size="sm" aria-label="新建画布" disabled={busy} onClick={() => void create()}><IconPlusOutlineRegular /></Button>
       </Tooltip>
+      <ReviewSwitch canvas={canvas} />
     </header>
     {error && <div role="alert">{error}</div>}
     {root ? <Board canvas={canvas} key={root + ':' + (request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :

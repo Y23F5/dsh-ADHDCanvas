@@ -54,6 +54,7 @@ export class Feed {
   async older() { await this.binding?.session.loadOlder() }
 
   dispose() {
+    if (this.disposed) return
     this.disposed = true
     cancelAnimationFrame(this.frame)
     this.stops.forEach(stop => stop())

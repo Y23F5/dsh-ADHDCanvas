@@ -6,7 +6,7 @@ import type { Turn } from '../core/turn.ts'
 import type { Canvas } from './board.ts'
 import type { Host, SessionId } from './contract.ts'
 
-export async function prompt(host: Host, id: SessionId, question: string, model?: ModelSelection | null) {
+export async function prompt(host: Host, id: SessionId, question: string, model?: ModelSelection | null, signal?: AbortSignal) {
   await host.sessions.using(id, { source: 'adhdCanvas' }, async ref => {
     const { session } = await ref.ready
     const state = session.getSnapshot()
@@ -19,9 +19,10 @@ export async function prompt(host: Host, id: SessionId, question: string, model?
     }
     if (model) await applyModel(host, id, model)
     else if (host.modelDirectories.directoryFor(id).store.getSnapshot().pending) throw Error('正在切换模型')
+    signal?.throwIfAborted()
     const receipt = session.beginSubmission({ mode: 'queue', text: question, attachments: [] })
     try {
-      const result = await session.prompt([{ type: 'text', text: question }], 'queue', undefined, receipt.requestId)
+      const result = await session.prompt([{ type: 'text', text: question }], 'queue', signal, receipt.requestId)
       if (!result.ok) throw Error(result.error.message)
     } catch (error) {
       receipt.abandon()
@@ -56,6 +57,7 @@ export async function regenerate(canvas: Canvas, card: Card) {
     : await canvas.createInWorkspace(source)
   await prompt(canvas.host, session, turn.question, model)
   canvas.remember({ root: canvas.rootOf(source), session, from: turn.id, cut, version: true, quote })
+  canvas.reviews.watch(session, turn.number - 1, turn.question)
   canvas.submitted.set(session, { after: turn.number - 1, text: turn.question })
   return session
 }

@@ -8,11 +8,12 @@ import { registerChatActions } from './ui/ChatActions.tsx'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
 
 export const name = 'adhdcanvas'
-export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession', 'modelDirectories']
+export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession', 'modelDirectories', 'remote', 'remote.permissionPresets']
 const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {
   const canvas = createCanvas(ctx)
+  ctx.effect(() => canvas.reviews.dispose, 'Canvas checks')
   ctx.effect(() => {
     const style = document.createElement('style')
     style.textContent = '@scope (.ac-panel) {' + base + '}\n' + css

@@ -113,3 +113,19 @@
 
 .ac-answer-tools, .ac-versions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--ac-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ac-answer-tools { margin-top: 14px; }
+
+.ac-check-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 9px; padding: 0 8px; font-size: 13px; color: var(--ac-secondary); white-space: nowrap; }
+.ac-review { padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; font-size: 13px; background: color-mix(in srgb, var(--ac-link) 5%, var(--ac-bg)); }
+.ac-review-head { display: flex; align-items: center; gap: 8px; }
+.ac-review-head > span { margin-right: auto; color: var(--ac-link); font-weight: 550; }
+.ac-review .ac-log { margin: 2px 0 0; }
+.ac-review blockquote { margin: 10px 0; border-left: 2px solid var(--ac-line); padding-left: 10px; }
+.ac-review cite { color: var(--ac-weak); display: block; font-style: normal; font-size: 12px; }
+.ac-edit { padding: 8px 0; border-top: 1px solid var(--ac-line); }
+.ac-edit del { color: var(--dsw-alias-state-error-primary); }
+.ac-edit ins { color: var(--ac-link); text-decoration: none; }
+.ac-edit p { margin: 4px 0; }
+@container (max-width: 500px) {
+  .ac-heading strong, .ac-heading .ac-separator { display: none; }
+  .ac-check-switch { padding: 0 4px; gap: 4px; }
+}

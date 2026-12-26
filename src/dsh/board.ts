@@ -1,4 +1,5 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createReviews } from './reviews.ts'
 import type { Link, Point } from '../core/graph.ts'
 import type { Anchor } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
@@ -45,7 +46,7 @@ export function createCanvas(host: Host) {
     })
   }
 
-  return { host, links, marks, quotes, toggleMark, quote, requested, drafts, submitted, rootOf, remember, createInWorkspace }
+  return { host, reviews: createReviews(host), links, marks, quotes, toggleMark, quote, requested, drafts, submitted, rootOf, remember, createInWorkspace }
 }
 
 export type Canvas = ReturnType<typeof createCanvas>

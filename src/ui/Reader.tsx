@@ -2,7 +2,7 @@ import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, 
 import { ActivityLog } from './ActivityLog.tsx'
 import type { ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
-import { Answer } from './Answer.tsx'
+import { ReviewedAnswer } from './Review.tsx'
 import { type Anchor, withoutQuote } from '../core/quote.ts'
 import type { Canvas } from '../dsh/board.ts'
 
@@ -32,7 +32,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
         onClick={() => previous && select(previous.id, quote)}>↖ {quote.text}</button>}
       {(turn.question || attempted) && <p className="ac-ask">{withoutQuote(turn.question, quote) || attempted}</p>}
       <ActivityLog steps={turn.activity} />
-      {turn.answer && <Answer turn={turn} canvas={canvas} jump={jump} />}
+      <ReviewedAnswer turn={turn} canvas={canvas} jump={jump} />
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}
       {turn.error && <div role="alert">{turn.error}</div>}
