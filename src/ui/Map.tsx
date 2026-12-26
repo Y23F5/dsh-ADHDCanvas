@@ -50,7 +50,7 @@ function View({ cards, active, select, positions, moved }: MapProps) {
   const ready = useStore(s => !!s.panZoom)
   const viewport = useRef<{ width: number; height: number; active?: string }>(undefined)
   const edges = useMemo<Edge[]>(() => cards.flatMap(card => card.parent ? [{
-    id: card.turn.id, source: card.parent, target: card.turn.id,
+    id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
     ariaLabel: '连接到第 ' + card.turn.number + ' 轮',
     className: card.turn.id === active ? 'ac-line-active' : '',
   }] : []), [cards, active])
@@ -107,7 +107,7 @@ function View({ cards, active, select, positions, moved }: MapProps) {
     nodeTypes={nodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange}
     onNodeClick={(_, n) => select(n.id)}
     onNodeDragStop={(_, n) => moved(n.id, n.position)}
-    nodesFocusable edgesReconnectable={false} selectionOnDrag={false}
+    nodesFocusable elementsSelectable={false} edgesReconnectable={false} selectionOnDrag={false}
     onKeyDown={e => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node')?.dataset.id
       if (id && e.key === 'Enter') select(id)

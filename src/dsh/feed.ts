@@ -20,7 +20,7 @@ export class Feed {
   private disposed = false
   private binding?: SessionBinding
 
-  constructor(host: Host, session: SessionId, private publish: (state: History) => void) {
+  constructor(host: Host, session: SessionId, private publish: (state: History) => void, cut?: number) {
     const project = projector(session)
     this.ref = host.sessions.retain(session, { source: 'adhdCanvas', facets: { conversation: true } })
     void this.ref.ready.then(binding => {
@@ -32,7 +32,7 @@ export class Feed {
         const view = chat.getSnapshot()
         const state = binding.session.getSnapshot()
         this.publish({
-          turns: view ? project(view) : [],
+          turns: view ? project(view, binding.eventSource.getSnapshot(), cut) : [],
           running: state.running, loading: state.openState === 'loading' || state.loadingOlder,
           older: state.hasMore,
           error: state.openError?.message ?? (state.removed ? '会话已移除' :
@@ -41,7 +41,7 @@ export class Feed {
       }
       const changed = () => { if (!this.frame) this.frame = requestAnimationFrame(render) }
       this.stops.push(chat.subscribe(changed), binding.session.subscribe(changed))
-      render()
+      changed()
     }).catch(error => {
       if (!this.disposed) this.publish({ ...initialHistory, loading: false, error: String(error) })
     })

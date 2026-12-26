@@ -1,10 +1,12 @@
 import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, IconCloseOutlineRegular, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
 
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
 
-export function Reader({ turn, previous, next, select, close }: {
+export function Reader({ turn, previous, next, select, close, children }: {
   turn: Turn
+  children: ReactNode
   previous?: Turn
   next?: Turn
   select: (id: string) => void
@@ -25,5 +27,6 @@ export function Reader({ turn, previous, next, select, close }: {
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}
       {turn.error && <div role="alert">{turn.error}</div>}
     </div>
+    {children}
   </aside>
 }

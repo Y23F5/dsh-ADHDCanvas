@@ -1,0 +1,82 @@
+import { useRef, useState } from 'react'
+import {
+  Button, IconBranchOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { Canvas } from '../dsh/board.ts'
+import type { SessionId } from '../dsh/contract.ts'
+import { branch, cancel, prompt } from '../dsh/send.ts'
+import type { Turn } from '../core/turn.ts'
+
+export type ComposerProps = {
+  canvas: Canvas
+  session: SessionId
+  turn?: Turn
+  leaf: boolean
+  running: boolean
+  sent: (id: SessionId) => void
+}
+
+export function Composer({ canvas, session, turn, leaf, running, sent }: ComposerProps) {
+  const key = turn?.id ?? session
+  const [draft, setDraft] = useState(canvas.drafts.get(key) ?? '')
+  const [fork, setFork] = useState(false)
+  const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const lock = useRef(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const branching = !!turn && (fork || !leaf)
+  const stopping = running && !branching
+
+  function change(value: string) {
+    setDraft(value)
+    if (value) canvas.drafts.set(key, value)
+    else canvas.drafts.delete(key)
+  }
+
+  async function send() {
+    if (lock.current || (!stopping && !draft.trim())) return
+    lock.current = true
+    setPending(true)
+    setError('')
+    try {
+      if (stopping) {
+        await cancel(canvas.host, session)
+        return
+      }
+      const target = branching && turn ? await branch(canvas, turn) : session
+      await prompt(canvas.host, target, draft.trim())
+      change('')
+      sent(target)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      lock.current = false
+      setPending(false)
+    }
+  }
+  const label = stopping ? '停止回答' : branching ? '发送到新分支' : '发送问题'
+  return <div className="ac-composer-box">
+    {error && <div role="alert">{error}</div>}
+    <div className="ac-composer">
+      <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
+        aria-label="输入问题" placeholder={branching ? '从这里分支提问…' : turn ? '继续追问…' : '想探索什么？'}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+            e.preventDefault()
+            if (!stopping) void send()
+          }
+        }} />
+      <div className="ac-composer-bar">
+        {turn && !running && <Button size="sm" disabled={!leaf || pending} aria-pressed={branching}
+          title={leaf ? '保留当前路径，另开一条分支' : '此轮后面已有对话，追问将另开分支'}
+          onClick={() => { setFork(!fork); input.current?.focus() }}>
+          <IconBranchOutlineRegular />{branching ? '新分支' : '分支'}
+        </Button>}
+        <Button className="ac-send" size="sm" variant="primary" aria-label={label} title={label}
+          disabled={pending || (!stopping && !draft.trim())} onClick={() => void send()}>
+          {stopping ? <IconStopFillRegular /> : <IconSendOutlineRegular />}
+        </Button>
+      </div>
+    </div>
+  </div>
+}

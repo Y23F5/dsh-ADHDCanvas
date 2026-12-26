@@ -1,0 +1,35 @@
+import type { Turn } from '../core/turn.ts'
+import type { Canvas } from './board.ts'
+import type { Host, SessionId } from './contract.ts'
+
+export async function prompt(host: Host, id: SessionId, question: string) {
+  await host.sessions.using(id, { source: 'adhdCanvas' }, async ref => {
+    const { session } = await ref.ready
+    const state = session.getSnapshot()
+    if (state.removed || state.openError) throw Error(state.openError?.message || '会话已移除')
+    if (state.running) throw Error('当前会话正在回答，请等待完成或另开分支')
+    const receipt = session.beginSubmission({ mode: 'queue', text: question, attachments: [] })
+    try {
+      const result = await session.prompt([{ type: 'text', text: question }], 'queue', undefined, receipt.requestId)
+      if (!result.ok) throw Error(result.error.message)
+    } catch (error) {
+      receipt.abandon()
+      throw error
+    }
+  })
+}
+
+export async function branch(canvas: Canvas, from: Turn) {
+  const { endSeq } = from
+  if (endSeq === undefined) throw Error('这轮对话尚未结束')
+  const id = await canvas.host.sessions.fork({ sessionId: from.session as SessionId, atSeq: endSeq })
+  canvas.remember({ root: canvas.rootOf(from.session), session: id, from: from.id, cut: endSeq })
+  return id
+}
+
+export async function cancel(host: Host, id: SessionId) {
+  return host.sessions.using(id, { source: 'adhdCanvas' }, async ref => {
+    const result = await (await ref.ready).session.cancel()
+    if (!result.ok) throw Error(result.error.message)
+  })
+}
