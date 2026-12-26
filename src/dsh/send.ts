@@ -6,12 +6,20 @@ import type { Turn } from '../core/turn.ts'
 import type { Canvas } from './board.ts'
 import type { Host, SessionId } from './contract.ts'
 
-export async function prompt(host: Host, id: SessionId, question: string, model?: ModelSelection | null, signal?: AbortSignal) {
-  await host.sessions.using(id, { source: 'adhdCanvas' }, async ref => {
-    const { session } = await ref.ready
+type PromptOptions = { model?: ModelSelection | null; signal?: AbortSignal; after?: Turn }
+
+export async function prompt(host: Host, id: SessionId, question: string, { model, signal, after }: PromptOptions = {}) {
+  await host.sessions.using(id, { source: 'adhdCanvas', facets: after ? { conversation: true } : undefined }, async ref => {
+    const binding = await ref.ready
+    const { session } = binding
     const state = session.getSnapshot()
     if (state.removed || state.openError) throw Error(state.openError?.message || '会话已移除')
     if (state.running) throw Error('当前会话正在回答，请等待完成或另开分支')
+    if (after) {
+      const timeline = host.uiConversation.binding(binding).target('chat').getSnapshot()?.timeline
+      if (!timeline || timeline.turnOrder.at(-1) !== after.number || timeline.turns.get(after.number)?.end?.seq !== after.endSeq)
+        throw Error('会话进度已更新，请确认提问位置后再发送')
+    }
     const queue = session.projections.faceOf('inbox').getSnapshot() as InboxState | undefined
     if (state.pendingSubmissions.length || queue?.['next-turn'].length ||
         queue?.['next-step'].some(message => message.source.kind === 'user')) {
@@ -39,19 +47,30 @@ export async function cancel(host: Host, id: SessionId) {
 }
 
 type Submission =
-  | { kind: 'continue'; id: SessionId; turn?: Turn; text: string }
+  | { kind: 'continue'; id: SessionId; turn?: Turn; text: string; quote?: Anchor }
   | { kind: 'branch'; turn: Turn; text: string; quote?: Anchor }
   | { kind: 'version'; turn: Turn; quote?: Anchor }
 
 export async function submit(canvas: Canvas, action: Submission) {
   const version = action.kind === 'version'
-  const question = action.kind === 'continue' ? action.text
-    : action.kind === 'version' ? action.turn.question : withQuote(action.text, action.quote)
+  const question = action.kind === 'version' ? action.turn.question : withQuote(action.text, action.quote)
   const after = (action.turn?.number ?? 0) - Number(version)
   let target: SessionId
   if (action.kind === 'continue') {
-    target = action.id
-    await prompt(canvas.host, target, question)
+    const { turn, quote } = action
+    target = turn ? turn.session as SessionId : action.id
+    const key = turn?.id ?? target
+    if (canvas.sending.has(key) || (turn && canvas.submitted.get(target)?.after === after))
+      throw Error('上一条问题还在发送，请等待会话更新')
+    canvas.sending.add(key)
+    try {
+      await prompt(canvas.host, target, question, { after: turn })
+      if (turn && quote) {
+        const board = canvas.storage.board(canvas.rootOf(target))
+        const prefs = board.getSnapshot()
+        board.set({ ...prefs, quotes: { ...prefs.quotes, [turn.id]: quote } })
+      }
+    } finally { canvas.sending.delete(key) }
   } else {
     const { turn, quote } = action
     if (version && (!question || turn.attachments)) throw Error('这轮提问需要从原会话重新发送')
@@ -62,7 +81,7 @@ export async function submit(canvas: Canvas, action: Submission) {
     target = cut >= 0
       ? await canvas.host.sessions.fork({ sessionId: source, atSeq: cut, increaseTitle: true })
       : await canvas.createInWorkspace(source)
-    await prompt(canvas.host, target, question, model)
+    await prompt(canvas.host, target, question, { model })
     canvas.remember({ root: canvas.rootOf(source), session: target, from: turn.id, sourceSeq: turn.startSeq, cut, version, quote })
   }
   canvas.submitted.set(target, { after, text: question })

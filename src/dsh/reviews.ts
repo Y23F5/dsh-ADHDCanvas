@@ -104,14 +104,14 @@ export function createReviews(host: Host, storage: Storage) {
       if (permission.value.currentValue !== 'read-only') throw Error('请检查 DSH 的只读权限配置')
       signal.throwIfAborted()
       set('auditing')
-      await prompt(host, id, auditPrompt(turn.question, turn.answer), model, signal)
+      await prompt(host, id, auditPrompt(turn.question, turn.answer), { model, signal })
       const [report] = await reviewLane(host, ref, signal, publish)
       if (!report || report.state !== 'done') throw Error(report?.error || '核实已中断')
       const result = evaluate(turn.answer, report)
       if (result.status === 'candidate') {
         signal.throwIfAborted()
         set('checking')
-        await prompt(host, id, checkPrompt(result.edits), model, signal)
+        await prompt(host, id, checkPrompt(result.edits), { model, signal })
         const [, check] = await reviewLane(host, ref, signal, publish)
         if (!check || check.state !== 'done') throw Error(check?.error || '复核已中断')
       }

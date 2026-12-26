@@ -1,4 +1,4 @@
-import type { Anchor } from './quote.ts'
+import { withQuote, type Anchor } from './quote.ts'
 import type { Turn, TurnId } from './turn.ts'
 
 export type Point = { x: number; y: number }
@@ -44,7 +44,7 @@ export const expandedSize = { width: 408, height: 404 }
 export type Size = typeof cardSize
 export type Sizes = Record<TurnId, Size>
 
-export function layout(root: string, links: Link[], threads: Map<string, Turn[]>) {
+export function layout(root: string, links: Link[], threads: Map<string, Turn[]>, quotes?: Record<TurnId, Anchor>) {
   const cards = new Map<TurnId, Card>()
   // Links are recorded in creation order. Each fork references a previously materialized turn.
   function append(session: string, link?: Link) {
@@ -58,7 +58,9 @@ export function layout(root: string, links: Link[], threads: Map<string, Turn[]>
       const branch = !!link && first
       const versions = first && original ? original.versions : []
       versions.push(turn.id)
-      cards.set(turn.id, { turn, parent, branch, quote: branch ? link?.quote : undefined,
+      const excerpt = parent && quotes?.[parent]
+      const quote = branch ? link?.quote : excerpt && turn.question.startsWith(withQuote('', excerpt)) ? excerpt : undefined
+      cards.set(turn.id, { turn, parent, branch, quote,
         children: [], versions })
       parent = turn.id
     }
@@ -67,6 +69,17 @@ export function layout(root: string, links: Link[], threads: Map<string, Turn[]>
   for (const link of links) append(link.session, link)
   for (const card of cards.values()) if (card.parent) cards.get(card.parent)?.children.push(card.turn.id)
   return cards
+}
+
+export function canFollow(card: Card, links: Link[]) {
+  return !card.children.length && !links.some(l => l.from === card.turn.id && !l.version)
+}
+
+// Same-session answers arrive after the source. Fork feeds already omit their inherited prefix.
+export function draftReply(turns: Turn[], from: TurnId, target: string) {
+  if (ownerOf(from) !== target) return turns[0]
+  const source = turns.findIndex(t => t.id === from)
+  return source < 0 ? undefined : turns[source + 1]
 }
 
 export function pathTo(cards: Map<TurnId, Card>, id: TurnId) {

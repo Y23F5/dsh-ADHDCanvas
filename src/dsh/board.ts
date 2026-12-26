@@ -35,6 +35,7 @@ export function createCanvas(host: Host, panel: MainPanelId) {
   const markAction = createSnapshotStore<MarkAction | undefined>(undefined)
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
+  const sending = new Set<TurnId>()
   const drafts = new Map<string, Draft>()
 
   function open(request: OpenRequest) {
@@ -94,7 +95,7 @@ export function createCanvas(host: Host, panel: MainPanelId) {
   }
 
   return { host, storage, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
-    branches, branch, updateBranch, closeBranch, submitted, rootOf, remember, createInWorkspace }
+    branches, branch, updateBranch, closeBranch, submitted, sending, rootOf, remember, createInWorkspace }
 }
 
 export type Canvas = ReturnType<typeof createCanvas>

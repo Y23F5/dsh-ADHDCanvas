@@ -6,7 +6,7 @@ import {
 import { currentSession, type SessionId } from '../dsh/contract.ts'
 import type { Canvas, Draft, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
-import { draftSize, expandedSize, layout, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
+import { canFollow, draftReply, draftSize, expandedSize, layout, ownerOf, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, type Mark, separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { SessionMenu } from './SessionMenu.tsx'
@@ -85,9 +85,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [newDraft, locateDraft] = useState(request?.draft)
   const focused = useCallback(() => locateDraft(undefined), [])
   const branches = useSyncExternalStore(canvas.branches.subscribe, canvas.branches.getSnapshot)
-  // A new fork can still be empty between queue admission and the first chat event.
-  const live = useMemo(() => running.concat(branches.flatMap(d =>
-    d.root === root && d.target ? [d.target] : [])), [branches, running, root])
+  // Keep sources live so the first send from an open draft advances the other drafts.
+  const live = useMemo(() => [...running, ...branches.flatMap(d =>
+    d.root === root ? [d.target ?? ownerOf(d.from)] : [])], [branches, running, root])
   const { histories, older } = useThreads(canvas.host, root, links, focus, live, prefs.history, request)
   const history = histories.get(focus) ?? initialHistory
   useEffect(() => {
@@ -96,8 +96,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       choose(undefined)
     }
   }, [focus, root, links])
-  const cards = useMemo(() => layout(root, links, new Map([...histories].map(([id, h]) => [id, h.turns]))),
-    [root, links, histories])
+  const cards = useMemo(() => layout(root, links, new Map([...histories].map(([id, h]) => [id, h.turns])), prefs.quotes),
+    [root, links, histories, prefs.quotes])
   const markings = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
   const turns = useMemo(() => [...cards.values()].map(c => ({
@@ -120,12 +120,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     const visible = new Set(all.map(c => c.turn.id))
     return branches.filter(d => d.root === root && visible.has(d.from))
   }, [branches, root, all])
-  // Use the first turn DSH actually emitted, including forks of earlier branches.
   useLayoutEffect(() => {
     for (const draft of branches) {
       if (draft.root !== root || !draft.target) continue
       const history = histories.get(draft.target)
-      const turn = history?.turns[0]
+      const turn = history && draftReply(history.turns, draft.from, draft.target)
       if (!turn && history?.error && draft.error !== history.error) {
         canvas.updateBranch(draft.id, { error: history.error })
       }
@@ -227,7 +226,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     compose({ ...note })
   }
   const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
-    leaf={active === history.turns.at(-1)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
+    leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
       {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} notes={pathFocus ? emptyNotes : prefs.notes ?? emptyNotes}

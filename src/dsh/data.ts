@@ -1,11 +1,12 @@
 import type { Link, Point, Sizes } from '../core/graph.ts'
-import type { Mark } from '../core/quote.ts'
+import type { Anchor, Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { SessionId } from './contract.ts'
 
 export const canvasPath = '/api/adhdcanvas/state'
 export type Note = { id: string; from?: TurnId; text: string }
 export type Preferences = {
+  quotes?: Record<TurnId, Anchor>
   notes?: Note[]
   positions: Record<TurnId, Point>
   selected?: TurnId

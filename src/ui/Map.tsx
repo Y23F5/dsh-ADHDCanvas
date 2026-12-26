@@ -9,7 +9,7 @@ import {
   IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { NoteContext, Sticky, type NoteNode } from './Notes.tsx'
-import { draftSize, noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
+import { canFollow, draftSize, noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
 import { BranchEditor, type BranchNode } from './Branch.tsx'
 import { Answer, selectedPassage, type AskBranch } from './Answer.tsx'
 import { ActivityLog, Interaction } from './ActivityLog.tsx'
@@ -131,7 +131,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   const width = useStore(s => s.width)
   const height = useStore(s => s.height)
   const ready = useStore(s => !!s.panZoom)
-  const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean; editor?: string }>(undefined)
+  const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean; editor?: string; expanded?: string }>(undefined)
   const edges = useMemo<Edge[]>(() => cards.flatMap(card => card.parent ? [{
     id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
     ariaLabel: '连接到第 ' + card.turn.number + ' 轮',
@@ -177,16 +177,18 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
       if (drafts.length) {
         const placed = placeNotes(result, drafts, Object.fromEntries(drafts.flatMap(d => d.position ? [[d.id, d.position]] : [])), draftSize)
         for (const draft of drafts) {
-          const source = cards.find(c => c.turn.id === draft.from)!.turn
+          const card = cards.find(c => c.turn.id === draft.from)!
+          const source = card.turn
+          const follow = draft.target ? draft.target === source.session : canFollow(card, canvas.links.getSnapshot())
           const prev = byId.get(draft.id)
           const position = prev?.dragging ? prev.position : placed.get(draft.id)!
           const focusInput = newDraft === draft.id
-          if (prev?.type === 'branch' && prev.data.draft === draft && prev.data.source === source &&
+          if (prev?.type === 'branch' && prev.data.draft === draft && prev.data.source === source && prev.data.follow === follow &&
             prev.data.focusInput === focusInput && prev.position.x === position.x && prev.position.y === position.y) {
             result.push(prev)
           } else {
-            result.push({ ...prev, ...draftSize, id: draft.id, type: 'branch', position, ariaLabel: '分支提问',
-              data: { canvas, draft, source, focusInput, focused } })
+            result.push({ ...prev, ...draftSize, id: draft.id, type: 'branch', position, ariaLabel: follow ? '追问' : '分支提问',
+              data: { canvas, draft, source, follow, focusInput, focused } })
           }
         }
       }
@@ -202,9 +204,10 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   useEffect(() => {
     if (!width || !height || !ready || !nodes.length) return
     const last = viewport.current
+    const expanded = nodes.filter(n => n.type === 'turn' && n.data.expanded).map(n => n.id).join(',')
     const editor = nodes.findLast((n): n is BranchNode => n.type === 'branch' && n.data.focusInput)
     if (editor && last?.editor !== editor.id) {
-      viewport.current = { width, height, active, focus, count: nodes.length, manual: !!Object.keys(positions).length, editor: editor.id }
+      viewport.current = { width, height, active, focus, count: nodes.length, manual: !!Object.keys(positions).length, editor: editor.id, expanded }
       const source = nodes.find(n => n.id === editor.data.draft.from)
       const scale = Math.max(.18, Math.min(1, (width - 48) / draftSize.width, (height - 136) / draftSize.height))
       const left = source ? Math.max(source.position.x, editor.position.x + draftSize.width - (width - 48) / scale) : editor.position.x
@@ -213,11 +216,11 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
       return
     }
     if (last && last.width === width && last.height === height && last.active === active &&
-        last.focus === focus && last.count === nodes.length && last.manual === !!Object.keys(positions).length) return
+        last.focus === focus && last.count === nodes.length && last.expanded === expanded && last.manual === !!Object.keys(positions).length) return
     if (active && !nodes.some(n => n.id === active)) return
     const frame = requestAnimationFrame(() => {
       const manual = !!Object.keys(positions).length
-      viewport.current = { width, height, active, focus, count: nodes.length, manual }
+      viewport.current = { width, height, active, focus, count: nodes.length, manual, expanded }
       const note = editing && flow.getNode(editing)
       if (note && last?.count !== nodes.length) {
         void flow.setCenter(note.position.x + noteSize.width / 2, note.position.y + noteSize.height / 2 + (active ? 0 : 74), { zoom: 1, duration: duration() })

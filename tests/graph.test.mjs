@@ -1,8 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draftSize, historyPlan, layout, pathTo, placeNotes, projectMap } from '../src/core/graph.ts'
+import { canFollow, draftReply, draftSize, historyPlan, layout, pathTo, placeNotes, projectMap } from '../src/core/graph.ts'
 
 const turns = (...ids) => ids.map(id => ({ id }))
+
+test('the first reply continues the source session, the second forks, and the excerpt follows the right turn', () => {
+  const from = 'main:5'
+  const main = turns('main:4', from)
+  const links = [{ session: 'v2', from, version: true }]
+  const threads = new Map([['main', main]])
+  assert.ok(canFollow(layout('main', links, threads).get(from), links))
+  assert.equal(draftReply(main, from, 'main'), undefined)
+  const quote = { text: '原句', offset: 0, prefix: '', suffix: '' }
+  main.push({ id: 'main:6', question: '> 原句\n\n解释一下' })
+  const map = layout('main', links, threads, { [from]: quote })
+  assert.equal(draftReply(main, from, 'main').id, 'main:6')
+  assert.equal(map.get('main:6').quote, quote)
+  assert.equal(map.get('main:6').branch, false)
+  assert.equal(canFollow(map.get(from), links), false)
+  assert.equal(draftReply(turns('other:6'), from, 'other').id, 'other:6')
+  assert.ok(canFollow(map.get('main:6'), links))
+})
 
 test('nested forks keep their source while the main thread continues', () => {
   const links = [{ session: 'branch', from: 'a' }, { session: 'detail', from: 'x' }]

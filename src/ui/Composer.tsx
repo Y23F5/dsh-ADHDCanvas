@@ -54,8 +54,8 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
   const lock = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const quote = branch?.quote
-  const branching = !!turn && (!!branch || !leaf)
-  const stopping = running && !branching
+  const branching = !!turn && !leaf
+  const stopping = running && !branching && !branch
 
   function change(value: string, nextNotes = notes) {
     const next = { text: value, notes: nextNotes }
@@ -88,7 +88,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
       const text = withNotes([correction, draft.trim()].filter(Boolean).join('\n\n'), notes)
       const target = await submit(canvas, branching && turn
         ? { kind: 'branch', turn, quote, text }
-        : { kind: 'continue', id: session, turn, text })
+        : { kind: 'continue', id: session, turn, quote, text })
       if (!branch) change('', [])
       sent(target)
     } catch (e) {
@@ -100,7 +100,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
       setPending(false)
     }
   }
-  const label = stopping ? '停止回答' : branching ? '发送到新分支' : '发送问题'
+  const label = stopping ? '停止回答' : branching ? '发送到新分支' : turn ? '发送追问' : '发送问题'
   return <div className="ac-composer-box">
     {!branch && <Interaction host={canvas.host} id={session} />}
     {(error || branch?.error) && <div role="alert">{error || branch?.error}</div>}
@@ -123,7 +123,8 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
         {omit && review?.revised && <Button size="sm" disabled={pending} onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
       </div>
       <textarea ref={input} autoFocus={!turn && !!notes.length} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
-        aria-label={branch ? '输入分支问题' : '输入问题'} placeholder={branching ? '从这里分支提问…' : turn ? '继续对话…' : '想探索什么？'}
+        aria-label={branch ? (branching ? '输入分支问题' : '输入追问') : '输入问题'}
+        placeholder={branching ? '从这里分支提问…' : turn ? '在当前会话追问…' : '想探索什么？'}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
             e.preventDefault()
