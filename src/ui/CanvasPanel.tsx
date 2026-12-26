@@ -184,7 +184,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     else { editNote(undefined); read(true) }
     compose({ ...note })
   }
-  const composer = <Composer key={active?.id ?? session} canvas={canvas} session={session} turn={active}
+  const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
     leaf={active === history.turns.at(-1)} running={history.running} sent={sent} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
@@ -226,7 +226,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       tools={<Versions canvas={canvas} card={current} select={select} sent={sent} />}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
-      {current.children.length > 1 && <Branches key={active.id} cards={cards} ids={current.children} select={select} />}
+      {current.children.length > 1 && <Branches key={'paths:' + active.id} cards={cards} ids={current.children} select={select} />}
       {composer}
     </Reader>}
   </div>
