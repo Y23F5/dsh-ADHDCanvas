@@ -51,7 +51,10 @@ export function createCanvas(host: Host) {
 
 export type Canvas = ReturnType<typeof createCanvas>
 
+export type Note = { id: string; from?: TurnId; text: string }
+
 export type Preferences = {
+  notes?: Note[]
   positions: Record<TurnId, Point>
   selected?: TurnId
   folded?: TurnId[]

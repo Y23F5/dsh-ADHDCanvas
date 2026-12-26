@@ -6,7 +6,7 @@ import {
 import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
 import { selectedModel } from '../dsh/models.ts'
-import type { Canvas } from '../dsh/board.ts'
+import type { Canvas, Note } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
 import { branch, cancel, prompt } from '../dsh/send.ts'
 import type { Turn } from '../core/turn.ts'
@@ -18,9 +18,11 @@ export type ComposerProps = {
   leaf: boolean
   running: boolean
   sent: (id: SessionId) => void
+  note?: Note
+  consumed: () => void
 }
 
-export function Composer({ canvas, session, turn, leaf, running, sent }: ComposerProps) {
+export function Composer({ canvas, session, turn, leaf, running, sent, note, consumed }: ComposerProps) {
   const key = turn?.id ?? session
   const [draft, setDraft] = useState(canvas.drafts.get(key) ?? (turn?.state === 'error' && !turn.question ? canvas.submitted.get(session)?.text ?? '' : ''))
   const [fork, setFork] = useState(false)
@@ -38,6 +40,17 @@ export function Composer({ canvas, session, turn, leaf, running, sent }: Compose
     if (value) canvas.drafts.set(key, value)
     else canvas.drafts.delete(key)
   }
+
+  const lastNote = useRef<Note>(undefined)
+  useEffect(() => {
+    if (note && note !== lastNote.current) {
+      lastNote.current = note
+      change([draft, note.text].filter(Boolean).join('\n\n'))
+      setFork(true)
+      input.current?.focus()
+      consumed()
+    }
+  }, [note, consumed])
 
   async function send() {
     if (lock.current || (!stopping && !draft.trim())) return

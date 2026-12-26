@@ -8,10 +8,11 @@ import {
   IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
   IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { NoteContext, Sticky, type NoteNode, noteSize } from './Notes.tsx'
 import { type Size, type VisibleCard, type Point } from '../core/graph.ts'
 import { Answer } from './Answer.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
-import type { Canvas } from '../dsh/board.ts'
+import type { Canvas, Note } from '../dsh/board.ts'
 import { withoutQuote } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
@@ -27,10 +28,15 @@ type NodeData = {
   reviewed?: string
   branch: boolean
 }
-type MapNode = Node<NodeData, 'turn'>
+type TurnNode = Node<NodeData, 'turn'>
+type MapNode = TurnNode | NoteNode
 const Actions = createContext<Pick<MapProps, 'fold' | 'pin' | 'canvas' | 'expand' | 'select'> | null>(null)
 type MapProps = {
   cards: VisibleCard[]
+  notes: Note[]
+  editing?: string
+  update: (note: Note, remove?: boolean) => void
+  ask: (note: Note) => void
   canvas: Canvas
   expand: (id: TurnId, size?: Size) => void
   fold: (id: TurnId) => void
@@ -49,7 +55,7 @@ type MapProps = {
 
 const states = { running: '生成中', stopped: '已停止', error: '生成失败', done: '' }
 
-const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<MapNode>) {
+const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const { turn, question, version, hidden, pinned, marked, reviewed, branch } = data
   const actions = useContext(Actions)!
   const small = useStore(s => s.transform[2] < .56)
@@ -91,7 +97,7 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<MapNode>) 
   </div>
 })
 
-const nodeTypes = { turn: TurnCard }
+const nodeTypes = { turn: TurnCard, note: Sticky }
 const options = { hideAttribution: true }
 const accessibility = {
   'node.a11yDescription.default': '按回车阅读当前节点。',
@@ -99,7 +105,7 @@ const accessibility = {
 }
 const duration = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240
 
-function View({ cards, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy }: MapProps) {
+function View({ cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
   const width = useStore(s => s.width)
@@ -110,14 +116,17 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
     id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
     ariaLabel: '连接到第 ' + card.turn.number + ' 轮',
     className: card.onPath ? 'ac-line-active' : '',
-  }] : []), [cards])
+  }] : []).concat(notes.flatMap(n => n.from && cards.some(c => c.turn.id === n.from)
+    ? [{ id: n.id, source: n.from, target: n.id, className: 'ac-note-line', style: { strokeDasharray: '3 5' }, ariaLabel: '便签来源' }]
+    : [])), [cards, notes])
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
-      return cards.map(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded }) => {
+      const result: MapNode[] = cards.map<TurnNode>(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded }) => {
         const version = versions.length > 1 ? ' · 版本 ' + (versions.indexOf(turn.id) + 1) : ''
         const question = withoutQuote(turn.question, quote)
-        const prev = byId.get(turn.id)
+        const item = byId.get(turn.id)
+        const prev = item?.type === 'turn' ? item : undefined
         const point = focus ? position : positions[turn.id] ?? position
         const selected = active === turn.id
         const data: NodeData = { turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
@@ -131,8 +140,17 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
           ...size, ariaLabel: question || '继续对话',
         }
       })
+      let edge = 0
+      for (const item of result) edge = Math.max(edge, item.position.y + item.height! + 50)
+      for (const [i, note] of notes.entries()) {
+        const prev = byId.get(note.id)
+        const point = positions[note.id] ?? { x: (i % 3) * 330, y: edge + Math.floor(i / 3) * 240 }
+        result.push({ ...prev, type: 'note', ...noteSize, id: note.id, data: { note, editing: note.id === editing },
+          ariaLabel: '画布便签', position: prev?.dragging ? prev.position : point })
+      }
+      return result
     })
-  }, [setNodes, cards, active, positions, pins, markings, reviewed, focus])
+  }, [setNodes, cards, active, positions, pins, markings, reviewed, focus, notes, editing])
   const center = useCallback((animated: boolean) => {
     const node = active ? flow.getNode(active) : undefined
     if (!node) return
@@ -148,6 +166,11 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
     const frame = requestAnimationFrame(() => {
       const manual = !!Object.keys(positions).length
       viewport.current = { width, height, active, focus, count: nodes.length, manual }
+      const note = editing && flow.getNode(editing)
+      if (note && last?.count !== nodes.length) {
+        void flow.setCenter(note.position.x + noteSize.width / 2, note.position.y + noteSize.height / 2 + (active ? 0 : 74), { zoom: 1, duration: duration() })
+        return
+      }
       const all = flow.getNodesBounds(nodes)
       const fit = Math.min(1, (width - 64) / all.width, (height - 140) / all.height)
       const zoom = flow.getZoom()
@@ -168,15 +191,15 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
       center(!!last && width === last.width)
     })
     return () => cancelAnimationFrame(frame)
-  }, [flow, ready, width, height, nodes, active, center, focus, positions])
+  }, [flow, ready, width, height, nodes, active, center, focus, positions, editing])
   return <ReactFlow<MapNode>
     nodeTypes={nodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange}
-    onNodeClick={(_, n) => select(n.id)}
+    onNodeClick={(_, n) => { if (n.type === 'turn') select(n.id) }}
     nodesDraggable={!focus} onNodeDragStop={(_, n) => moved(n.id, n.position)}
     nodesFocusable elementsSelectable={false} edgesReconnectable={false} selectionOnDrag={false}
     onKeyDown={e => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node')?.dataset.id
-      if (id && !(e.target as HTMLElement).closest('button') && e.key === 'Enter') select(id)
+      if (id && !(e.target as HTMLElement).closest('button,textarea') && e.key === 'Enter') select(id)
     }}
     nodesConnectable={false} edgesFocusable={false} deleteKeyCode={null}
     minZoom={.18} maxZoom={1.6} onlyRenderVisibleElements
@@ -216,5 +239,8 @@ function Zoom() {
 export function CanvasMap(props: MapProps) {
   const { canvas, expand, fold, pin, select } = props
   const actions = useMemo(() => ({ canvas, expand, fold, pin, select }), [canvas, expand, fold, pin, select])
-  return <Actions.Provider value={actions}><ReactFlowProvider><View {...props} /></ReactFlowProvider></Actions.Provider>
+  const tools = useMemo(() => ({ update: props.update, ask: props.ask, select }), [props.update, props.ask, select])
+  return <Actions.Provider value={actions}><NoteContext.Provider value={tools}>
+    <ReactFlowProvider><View {...props} /></ReactFlowProvider>
+  </NoteContext.Provider></Actions.Provider>
 }

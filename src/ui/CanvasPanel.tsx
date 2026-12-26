@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconChevronLeftOutlineRegular, IconHubOutlineRegular, IconPlusOutlineRegular,
-  IconSearchOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
+  IconSearchOutlineRegular, IconListPenOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { currentSession, type SessionId } from '../dsh/contract.ts'
-import { boardPreferences, type Canvas, type OpenRequest } from '../dsh/board.ts'
+import { boardPreferences, type Canvas, type OpenRequest, type Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
 import { expandedSize, layout, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, withoutQuote } from '../core/quote.ts'
@@ -17,6 +17,7 @@ import { Reader } from './Reader.tsx'
 import { Composer } from './Composer.tsx'
 
 const none: TurnId[] = []
+const emptyNotes: Note[] = []
 
 function Search({ turns, active, select }: { turns: Turn[]; active: Turn; select: (id: TurnId) => void }) {
   const [query, search] = useState('')
@@ -55,6 +56,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [selected, choose] = useState(request?.turn ?? (request ? undefined : prefs.selected))
   const [pathFocus, setPathFocus] = useState(false)
   const [pinsOpen, openPins] = useState(false)
+  const [editing, editNote] = useState<string>()
+  const [composing, compose] = useState<Note>()
   const [jump, reveal] = useState(request?.quote)
   const [reading, read] = useState(!!request?.turn)
   const { histories, older } = useThreads(canvas.host, root, links, focus, running, request)
@@ -132,17 +135,41 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     choose(undefined)
     read(true)
   }
+  const updateNote = useCallback((note: Note, remove?: boolean) => {
+    const p = store.getSnapshot()
+    const notes = (p.notes ?? []).filter(n => !remove || n.id !== note.id).map(n => n.id === note.id ? note : n)
+    const positions = { ...p.positions }
+    if (remove) delete positions[note.id]
+    store.set({ ...p, positions, notes })
+  }, [store])
+  function addNote() {
+    const note = { id: 'note-' + crypto.randomUUID(), from: active?.id, text: '' }
+    editNote(note.id)
+    read(false)
+    setPathFocus(false)
+    store.set({ ...prefs, notes: [...(prefs.notes ?? []), note] })
+  }
+  function askNote(note: Note) {
+    if (note.from && cards.has(note.from)) select(note.from)
+    else read(true)
+    editNote(undefined)
+    compose({ ...note })
+  }
   const composer = <Composer key={active?.id ?? session} canvas={canvas} session={session} turn={active}
-    leaf={active === history.turns.at(-1)} running={history.running} sent={sent} />
+    leaf={active === history.turns.at(-1)} running={history.running} sent={sent} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
-      {all.length > 0 && <CanvasMap canvas={canvas} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} notes={pathFocus ? emptyNotes : prefs.notes ?? emptyNotes}
+        editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
         focus={pathFocus} toggleFocus={() => setPathFocus(!pathFocus)}
         tidy={() => { store.set({ ...prefs, positions: {} }); setPathFocus(false) }}
         moved={(id, point) => store.set({ ...prefs, positions: { ...prefs.positions, [id]: point } })} />}
       <div className="ac-tools">
-        {active && <div className="ac-context">
+        {!history.loading && <div className="ac-context">
+          <Tooltip portal side="bottom" label="在这里记便签">
+            <Button size="sm" aria-label="新建便签" onClick={addNote}><IconListPenOutlineRegular /></Button>
+          </Tooltip>
           {path.length > 1 && <Button size="sm" title={path[0]?.turn.question} onClick={() => select(path[0]!.turn.id)}>
             <IconBranchOutlineRegular />回到起点
           </Button>}
@@ -157,7 +184,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         {active && <Search turns={turns} active={active} select={select} />}
         {history.older && <Button size="sm" variant="outline" disabled={history.loading} onClick={() => void older(focus)}>加载更早对话</Button>}
       </div>
-      {!active && !history.error && <div className="ac-empty">
+      {!active && !history.error && <div className="ac-empty" data-notes={!!prefs.notes?.length || undefined}>
         <IconHubOutlineRegular size={32} />
         {history.loading ? '读取会话…' : '在这个会话里提出第一个问题'}
         {!history.loading && composer}

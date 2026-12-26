@@ -146,3 +146,14 @@
 .ac-document.ac-inline { padding: 12px 2px; margin: 8px 0; border-top: 1px solid var(--ac-line); cursor: text; }
 .ac-card .ac-continue { align-self: flex-end; margin-right: 6px; }
 .ac-panel .react-flow__resize-control.ac-resize { background: transparent; width: 16px; height: 16px; border: none; border-bottom: 2px solid var(--ac-weak); border-right: 2px solid var(--ac-weak); border-bottom-right-radius: 10px; transform: translate(-11px,-11px); }
+
+.ac-note { box-sizing: border-box; height: 100%; background: color-mix(in srgb, var(--ac-card), #edb632 8%); box-shadow: var(--ac-shadow); border: 1px solid color-mix(in srgb, var(--ac-line), #d5922755 62%); border-radius: var(--dsw-radius-lg); display: flex; flex-direction: column; padding: 8px 12px; }
+.ac-note .ac-meta { margin: 0; height: 30px; color: var(--ac-secondary); justify-content: flex-start; }
+.ac-note .ac-meta button { margin-left: auto; }
+.ac-note textarea { flex: 1; min-height: 0; margin: 6px 0; padding: 2px; font: inherit; color: inherit; resize: none; outline: none; background: transparent; border: 0; user-select: text; }
+.ac-note-actions { display: flex; align-items: center; justify-content: space-between; }
+.ac-panel .ac-note-line { --xy-edge-stroke: #d59227aa; }
+
+.ac-empty[data-notes] { pointer-events: none; justify-content: flex-end; gap: 0; height: auto; bottom: 62px; font-size: 0; }
+.ac-empty[data-notes] > svg { display: none; }
+.ac-empty[data-notes] .ac-composer-box { font-size: 14px; pointer-events: auto; }
