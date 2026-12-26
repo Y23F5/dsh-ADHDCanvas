@@ -6,7 +6,7 @@ import {
 import { currentSession, type SessionId } from '../dsh/contract.ts'
 import type { Canvas, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
-import { expandedSize, layout, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
+import { expandedSize, layout, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { SessionMenu } from './SessionMenu.tsx'
@@ -19,6 +19,27 @@ import { Composer } from './Composer.tsx'
 
 const none: TurnId[] = []
 const emptyNotes: Note[] = []
+
+function title(card: Card) {
+  const { turn, versions, quote } = card
+  const question = separateQuestion(turn.question, quote).text || '继续对话'
+  return versions.length > 1 ? '版本 ' + (versions.indexOf(turn.id) + 1) + ' · ' + question : question
+}
+
+function Branches({ cards, ids, select }: { cards: Map<TurnId, Card>; ids: TurnId[]; select: (id: TurnId) => void }) {
+  const [open, toggle] = useState(false)
+  const items = ids.map(id => ({ id, label: preview(title(cards.get(id)!)) }))
+  return <nav aria-label="后续分支" className="ac-trail">
+    {items.slice(0, 2).map(({ id, label }) =>
+      <button key={id} className="ac-path" title={label} onClick={() => select(id)}>{label}</button>)}
+    {items.length > 2 && <Menu portal compact side="top" align="end"
+      items={items} open={open} onClose={() => toggle(false)} maxVisibleRows={8}
+      onSelect={id => { toggle(false); select(id) }}
+      anchor={<Button size="sm" aria-label="全部后续分支" onClick={() => toggle(!open)}>
+        <IconBranchOutlineRegular />全部 {items.length}
+      </Button>} />}
+  </nav>
+}
 
 function Search({ turns, active, select }: { turns: Turn[]; active: Turn; select: (id: TurnId) => void }) {
   const [query, search] = useState('')
@@ -74,7 +95,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const markings = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
   const turns = useMemo(() => [...cards.values()].map(c => ({
-    ...c.turn, question: separateQuestion(c.turn.question, c.quote).text,
+    ...c.turn, question: title(c),
     answer: reviews[c.turn.id]?.revised ?? c.turn.answer,
   })), [cards, reviews])
   useEffect(() => {
@@ -87,10 +108,6 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const path = useMemo(() => active ? pathTo(cards, active.id) : [], [cards, active?.id])
   const route = useMemo(() => new Set(path.map(c => c.turn.id)), [path])
   const pins = prefs.pins ?? none
-  function title(id: TurnId) {
-    const card = cards.get(id)
-    return card && separateQuestion(card.turn.question, card.quote).text
-  }
   const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes),
     [cards, active?.id, prefs.folded, pathFocus, prefs.sizes])
   const expand = useCallback((id: TurnId, next?: Size) => {
@@ -189,7 +206,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
             anchor={<Button size="sm" aria-label="固定节点列表" onClick={() => openPins(!pinsOpen)}>
               <IconPinOutlineRegular />{pins.length}
             </Button>}
-            items={pins.map(id => ({ id, label: preview(title(id) || '载入中…').slice(0, 40),
+            items={pins.map(id => ({ id, label: cards.has(id) ? preview(title(cards.get(id)!)).slice(0, 40) : '载入中…',
               disabled: !cards.has(id) }))}
             onSelect={id => { select(id); openPins(false) }} />}
         </div>}
@@ -209,10 +226,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       tools={<Versions canvas={canvas} card={current} select={select} sent={sent} />}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
-      {current.children.length > 1 && <nav aria-label="后续分支" className="ac-trail">
-        {current.children.map(id => <button key={id} title={title(id)}
-          onClick={() => select(id)}>{title(id)}</button>)}
-      </nav>}
+      {current.children.length > 1 && <Branches key={active.id} cards={cards} ids={current.children} select={select} />}
       {composer}
     </Reader>}
   </div>
