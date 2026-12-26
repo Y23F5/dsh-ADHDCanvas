@@ -131,3 +131,35 @@ export function projectMap(cards: Map<TurnId, Card>, active: TurnId | undefined,
   }
   return result
 }
+
+export const noteSize = { width: 290, height: 200 }
+type Box = { id: string; position: Point; width?: number; height?: number }
+
+// Place a note beside its source. In a busy column slide it down to the first open slot.
+export function placeNotes(cards: Box[], notes: { id: string; from?: string }[], manual: Record<string, Point>) {
+  const sources = new Map(cards.map(card => [card.id, card]))
+  const taken = cards.slice()
+  const points = new Map<string, Point>()
+  for (const { id } of notes) {
+    const position = manual[id]
+    if (!position) continue
+    points.set(id, position)
+    taken.push({ id, position, ...noteSize })
+  }
+  for (const { id, from } of notes) {
+    if (points.has(id)) continue
+    const source = from && sources.get(from)
+    const x = source ? source.position.x + (source.width ?? cardSize.width) + 70 : 0
+    let y = source ? source.position.y + ((source.height ?? cardSize.height) - noteSize.height) / 2 : 0
+    const column = taken.filter(item => item.position.x + (item.width ?? cardSize.width) + 24 > x &&
+      item.position.x < x + noteSize.width + 24)
+    for (const item of column.sort((a, b) => a.position.y - b.position.y)) {
+      if (y + noteSize.height + 32 <= item.position.y) break
+      y = Math.max(y, item.position.y + (item.height ?? cardSize.height) + 32)
+    }
+    const position = { x, y }
+    taken.push({ id, position, ...noteSize })
+    points.set(id, position)
+  }
+  return points
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { historyPlan, layout, pathTo, projectMap } from '../src/core/graph.ts'
+import { historyPlan, layout, pathTo, placeNotes, projectMap } from '../src/core/graph.ts'
 
 const turns = (...ids) => ids.map(id => ({ id }))
 
@@ -45,4 +45,14 @@ test('history starts at the earliest source, fork, saved turn or quote on each l
     { session: 'v2', from: 'fork:5', sourceSeq: 262, cut: 259, version: true },
   ], { main: 500, fork: 155 }, { session: 'main', seq: 18 })
   assert.deepEqual([...plan], [['main', 18], ['fork', 108], ['v2', 260]])
+})
+
+test('notes sit beside the source, yield to adjacent cards and keep manual placement', () => {
+  const cards = [{ id: 's', width: 420, height: 360, position: { x: 0, y: 0 } },
+    { id: 'branch', position: { x: 490, y: 0 }, width: 300, height: 300 }]
+  const manual = { y: 320, x: 500 }
+  const notes = placeNotes(cards, [{ id: 'a', from: 's' }, { id: 'b', from: 's' }], { b: manual })
+  assert.equal(notes.get('a').x, 490)
+  assert.ok(notes.get('a').y > 520)
+  assert.equal(notes.get('b'), manual)
 })

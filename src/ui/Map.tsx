@@ -8,8 +8,8 @@ import {
   IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
   IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { NoteContext, Sticky, type NoteNode, noteSize } from './Notes.tsx'
-import { type Size, type VisibleCard, type Point } from '../core/graph.ts'
+import { NoteContext, Sticky, type NoteNode } from './Notes.tsx'
+import { noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
 import { Answer } from './Answer.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
 import type { Canvas, Note } from '../dsh/board.ts'
@@ -140,15 +140,20 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
           ...size, ariaLabel: question || '继续对话',
         }
       })
-      let edge = 0
-      for (const item of result) edge = Math.max(edge, item.position.y + item.height! + 50)
-      for (const [i, note] of notes.entries()) {
+      const points = notes.length ? placeNotes(result, notes, positions) : undefined
+      for (const note of notes) {
         const prev = byId.get(note.id)
-        const point = positions[note.id] ?? { x: (i % 3) * 330, y: edge + Math.floor(i / 3) * 240 }
-        result.push({ ...prev, type: 'note', ...noteSize, id: note.id, data: { note, editing: note.id === editing },
-          ariaLabel: '画布便签', position: prev?.dragging ? prev.position : point })
+        const point = points!.get(note.id)!
+        const edit = note.id === editing
+        if (prev?.type === 'note' && prev.data.note === note && prev.data.editing === edit &&
+          (prev.dragging || (prev.position.x === point.x && prev.position.y === point.y))) {
+          result.push(prev)
+        } else {
+          result.push({ ...prev, type: 'note', ...noteSize, id: note.id, data: { note, editing: edit },
+            ariaLabel: '画布便签', position: prev?.dragging ? prev.position : point })
+        }
       }
-      return result
+      return previous.length === result.length && result.every((item, i) => item === previous[i]) ? previous : result
     })
   }, [setNodes, cards, active, positions, pins, markings, reviewed, focus, notes, editing])
   const center = useCallback((animated: boolean) => {

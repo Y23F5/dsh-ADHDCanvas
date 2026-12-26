@@ -10,8 +10,6 @@ export const NoteContext = createContext<{
   select: (id: string) => void
 } | null>(null)
 
-export const noteSize = { width: 290, height: 200 }
-
 export const Sticky = memo(function Sticky({ data: { note, editing } }: NodeProps<NoteNode>) {
   const actions = useContext(NoteContext)!
   const [confirm, askDelete] = useState(false)
