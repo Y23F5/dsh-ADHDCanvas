@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layout, pathTo } from '../src/core/graph.ts'
+import { layout, pathTo, projectMap } from '../src/core/graph.ts'
 
 const turns = (...ids) => ids.map(id => ({ id }))
 
@@ -12,8 +12,13 @@ test('nested forks keep their source while the main thread continues', () => {
   const map = layout('main', links, threads)
   assert.deepEqual(map.get('a').children, ['b', 'x'])
   assert.deepEqual(pathTo(map, 'z').map(c => c.turn.id), ['a', 'x', 'z'])
-  assert.equal(new Set([...map.values()].map(c => JSON.stringify(c.position))).size, 6)
-  assert.equal(map.get('c').position.x, map.get('z').position.x)
+  const visible = projectMap(map, 'a', [], false)
+  assert.equal(new Set(visible.map(c => JSON.stringify(c.position))).size, 6)
+  assert.equal(visible.find(c => c.turn.id === 'c').position.x, visible.find(c => c.turn.id === 'z').position.x)
+  const folded = projectMap(map, 'x', ['x'], false)
+  assert.equal(folded.length, 4)
+  assert.equal(folded.find(c => c.turn.id === 'x').hiddenCount, 2)
+  assert.deepEqual(projectMap(map, 'z', ['x'], true).map(c => c.turn.id), ['a', 'x', 'z'])
 })
 
 test('regenerated versions keep the original downstream branches and previous question', () => {

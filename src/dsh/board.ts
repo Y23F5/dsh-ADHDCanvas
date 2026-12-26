@@ -51,7 +51,14 @@ export function createCanvas(host: Host) {
 
 export type Canvas = ReturnType<typeof createCanvas>
 
+export type Preferences = {
+  positions: Record<TurnId, Point>
+  selected?: TurnId
+  folded?: TurnId[]
+  pins?: TurnId[]
+}
+
 export function boardPreferences(id: string) {
-  return createSnapshotStore<{ positions: Record<TurnId, Point>; selected?: TurnId }>(
+  return createSnapshotStore<Preferences>(
     { positions: {} }, { persist: { name: 'adhdcanvas.board.' + id } })
 }

@@ -15,7 +15,6 @@ export type Card = {
   parent?: TurnId
   branch: boolean
   quote?: Anchor
-  position: Point
   children: TurnId[]
   versions: TurnId[]
 }
@@ -25,28 +24,22 @@ export const step = { x: cardSize.width + 70, y: cardSize.height + 54 }
 
 export function layout(root: string, links: Link[], threads: Map<string, Turn[]>) {
   const cards = new Map<TurnId, Card>()
-  const nextColumn = new Map<TurnId, number>()
-  let row = 0
-  // Links are recorded in creation order. A new fork takes a new lane and leaves earlier lanes in place.
+  // Links are recorded in creation order. Each fork references a previously materialized turn.
   function append(session: string, link?: Link) {
     const from = link?.from
     const turns = threads.get(session)
     if (!turns?.length) return
     const original = link?.version && from ? cards.get(from) : undefined
     let parent = link?.version ? original?.parent : from
-    let column = parent ? nextColumn.get(parent) ?? 0 : 0
     for (const turn of turns) {
-      const position = { x: column * step.x, y: row * step.y }
       const first = turn === turns[0]
       const branch = !!link && first
       const versions = first && original ? original.versions : []
       versions.push(turn.id)
       cards.set(turn.id, { turn, parent, branch, quote: branch ? link?.quote : undefined,
-        position, children: [], versions })
-      nextColumn.set(turn.id, ++column)
+        children: [], versions })
       parent = turn.id
     }
-    row++
   }
   append(root)
   for (const link of links) append(link.session, link)
@@ -62,4 +55,39 @@ export function pathTo(cards: Map<TurnId, Card>, id: TurnId) {
     node = node.parent ? cards.get(node.parent) : undefined
   }
   return path.reverse()
+}
+
+export type VisibleCard = Card & { position: Point; folded: boolean; hiddenCount: number; onPath: boolean }
+
+// Each visible subtree gets contiguous rows. Main replies stay on their parent's baseline.
+export function projectMap(cards: Map<TurnId, Card>, active: TurnId | undefined, folds: readonly TurnId[], focus: boolean) {
+  const path = new Set(active ? pathTo(cards, active).map(c => c.turn.id) : [])
+  const hidden = new Set(folds)
+  const descendants = new Map<TurnId, number>()
+  const roots: Card[] = []
+  for (const card of [...cards.values()].reverse()) {
+    if (card.parent && cards.has(card.parent)) {
+      descendants.set(card.parent, (descendants.get(card.parent) ?? 0) + (descendants.get(card.turn.id) ?? 0) + 1)
+    } else roots.push(card)
+  }
+  const result: VisibleCard[] = []
+  const stack = roots.map(card => ({ card, level: 0, reuse: false }))
+  let lane = -1
+  while (stack.length) {
+    const { card, level, reuse } = stack.pop()!
+    const id = card.turn.id
+    const onPath = path.has(id)
+    if (focus && !onPath && card.parent !== active) continue
+    if (!reuse) lane++
+    const folded = hidden.has(id) && card.children.length > 0 && (!onPath || active === id)
+    result.push({ ...card, folded, onPath, hiddenCount: folded ? descendants.get(id)! : 0,
+      position: { x: level * step.x, y: lane * step.y } })
+    if (folded) continue
+    const next = focus ? card.children.filter(k => path.has(k) || id === active) : card.children
+    for (let i = next.length - 1; i >= 0; i--) {
+      const child = cards.get(next[i]!)
+      if (child) stack.push({ card: child, level: level + 1, reuse: i === 0 })
+    }
+  }
+  return result
 }

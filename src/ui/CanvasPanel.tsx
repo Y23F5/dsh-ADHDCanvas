@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconChevronLeftOutlineRegular, IconHubOutlineRegular, IconPlusOutlineRegular,
-  IconSearchOutlineRegular, Tooltip,
+  IconSearchOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { currentSession, type SessionId } from '../dsh/contract.ts'
 import { boardPreferences, type Canvas, type OpenRequest } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
-import { layout, pathTo, type Link } from '../core/graph.ts'
-import type { Anchor } from '../core/quote.ts'
-import { type Turn, type TurnId } from '../core/turn.ts'
+import { layout, pathTo, projectMap, type Link } from '../core/graph.ts'
+import { type Anchor, withoutQuote } from '../core/quote.ts'
+import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
 import { ReviewSwitch } from './Review.tsx'
 import { Versions } from './Versions.tsx'
 import { Reader } from './Reader.tsx'
 import { Composer } from './Composer.tsx'
+
+const none: TurnId[] = []
 
 function Search({ turns, active, select }: { turns: Turn[]; active: Turn; select: (id: TurnId) => void }) {
   const [query, search] = useState('')
@@ -26,7 +28,10 @@ function Search({ turns, active, select }: { turns: Turn[]; active: Turn; select
     <input type="search" placeholder="查找节点" aria-label="查找节点" value={query} onChange={e => search(e.target.value)}
       onKeyDown={e => {
         if (e.key === 'Escape') search('')
-        if (e.key === 'Enter' && matches.length) select(matches[(matches.findIndex(t => t.id === active.id) + 1) % matches.length]!.id)
+        if (e.key === 'Enter' && matches.length && !e.nativeEvent.isComposing) {
+          select(matches[(matches.findIndex(t => t.id === active.id) + 1) % matches.length]!.id)
+          search('')
+        }
       }} />
     {needle && <small>{matches.length}</small>}
     {needle && !!matches.length && <div className="ac-results">
@@ -48,6 +53,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [focus, focusOn] = useState<string>(() => request?.session ??
     links.find(l => prefs.selected?.startsWith(l.session + ':'))?.session ?? root)
   const [selected, choose] = useState(request?.turn ?? (request ? undefined : prefs.selected))
+  const [pathFocus, setPathFocus] = useState(false)
+  const [pinsOpen, openPins] = useState(false)
   const [jump, reveal] = useState(request?.quote)
   const [reading, read] = useState(!!request?.turn)
   const { histories, older } = useThreads(canvas.host, root, links, focus, running, request)
@@ -60,20 +67,41 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }, [focus, root, links])
   const cards = useMemo(() => layout(root, links, new Map([...histories].map(([id, h]) => [id, h.turns]))),
     [root, links, histories])
+  const markings = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
-  const all = useMemo(() => [...cards.values()].map(c => {
-    const revised = reviews[c.turn.id]?.revised
-    return revised ? { ...c, turn: { ...c.turn, answer: revised } } : c
-  }), [cards, reviews])
+  const turns = useMemo(() => [...cards.values()].map(c => ({
+    ...c.turn, question: withoutQuote(c.turn.question, c.quote),
+    answer: reviews[c.turn.id]?.revised ?? c.turn.answer,
+  })), [cards, reviews])
   useEffect(() => {
     for (const { turn } of cards.values()) canvas.reviews.load(turn)
   }, [canvas, cards])
-  const turns = useMemo(() => all.map(c => c.turn), [all])
   const requested = selected && cards.get(selected)?.turn
   const locating = selected === request?.turn && !!selected && !requested && history.loading
   const active = requested || (locating ? undefined : history.turns.at(-1))
   const current = active && cards.get(active.id)
   const path = active ? pathTo(cards, active.id) : []
+  const route = useMemo(() => new Set(active ? pathTo(cards, active.id).map(c => c.turn.id) : []),
+    [cards, active?.id])
+  const pins = prefs.pins ?? none
+  const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus),
+    [cards, active?.id, prefs.folded, pathFocus])
+  const pin = useCallback((id: TurnId) => {
+    const current = store.getSnapshot()
+    const ids = current.pins ?? []
+    store.set({ ...current, pins: ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id] })
+  }, [store])
+  const fold = useCallback((id: TurnId) => {
+    const current = store.getSnapshot()
+    const ids = current.folded ?? []
+    const hiding = !ids.includes(id) || (route.has(id) && active?.id !== id)
+    store.set({ ...current, folded: hiding ? [...new Set([...ids, id])] : ids.filter(i => i !== id) })
+    if (hiding && active && active.id !== id && route.has(id)) {
+      focusOn(cards.get(id)!.turn.session)
+      choose(id)
+      reveal(undefined)
+    }
+  }, [store, active?.id, cards, route])
   const session = focus as SessionId
   useEffect(() => { onFocus(session) }, [session, onFocus])
   useEffect(() => {
@@ -86,6 +114,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     if (!turn) return
     focusOn(turn.session)
     choose(turn.id)
+    const ancestors = new Set(pathTo(cards, id).slice(0, -1).map(c => c.turn.id))
+    if (prefs.folded?.some(k => ancestors.has(k)))
+      store.set({ ...prefs, folded: prefs.folded.filter(k => !ancestors.has(k)) })
     read(true)
   }
   function sent(id: SessionId) {
@@ -99,8 +130,23 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   return <div className="ac-body">
     <div className="ac-map">
       {all.length > 0 && <CanvasMap cards={all} active={active?.id} select={select} positions={prefs.positions}
+        pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
+        focus={pathFocus} toggleFocus={() => setPathFocus(!pathFocus)}
+        tidy={() => { store.set({ ...prefs, positions: {} }); setPathFocus(false) }}
         moved={(id, point) => store.set({ ...prefs, positions: { ...prefs.positions, [id]: point } })} />}
       <div className="ac-tools">
+        {active && <div className="ac-context">
+          {path.length > 1 && <Button size="sm" title={path[0]?.turn.question} onClick={() => select(path[0]!.turn.id)}>
+            <IconBranchOutlineRegular />回到起点
+          </Button>}
+          {!!pins.length && <Menu portal open={pinsOpen} onClose={() => openPins(false)}
+            anchor={<Button size="sm" aria-label="固定节点列表" onClick={() => openPins(!pinsOpen)}>
+              <IconPinOutlineRegular />{pins.length}
+            </Button>}
+            items={pins.map(id => ({ id, label: preview(cards.get(id)?.turn.question || '载入中…').slice(0, 40),
+              disabled: !cards.has(id) }))}
+            onSelect={id => { select(id); openPins(false) }} />}
+        </div>}
         {active && <Search turns={turns} active={active} select={select} />}
         {history.older && <Button size="sm" variant="outline" disabled={history.loading} onClick={() => void older(focus)}>加载更早对话</Button>}
       </div>
