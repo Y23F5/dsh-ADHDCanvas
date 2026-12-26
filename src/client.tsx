@@ -1,0 +1,35 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+import { Button, IconHubOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import base from '@xyflow/react/dist/base.css'
+import css from './ui/canvas.css'
+import { CanvasPanel } from './ui/CanvasPanel.tsx'
+
+export const name = 'adhdcanvas'
+export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace']
+const panel = 'adhdcanvas' as MainPanelId
+
+export function apply(ctx: Context) {
+  ctx.effect(() => {
+    const style = document.createElement('style')
+    style.textContent = '@scope (.ac-panel) {' + base + '}\n' + css
+    document.head.append(style)
+    return () => style.remove()
+  }, 'Canvas styles')
+
+  ctx.slots.inject('main', () => ctx.slots.register(
+    { name: 'main', key: panel }, () => <CanvasPanel host={ctx} />,
+  ))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
+    { name: 'sidebar.panellist', id: panel, label: 'Canvas', order: 5 },
+    ({ size }) => <IconHubOutlineRegular size={size} />,
+  ))
+  ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
+    { name: 'conversation.session.header.utilities', id: name, order: 15 },
+    () => <Tooltip label="在 Canvas 中打开" portal side="bottom">
+      <Button size="sm" aria-label="打开会话画布" onClick={() => ctx.layout.selectPanel(panel)}>
+        <IconHubOutlineRegular size={16} />
+      </Button>
+    </Tooltip>,
+  ))
+}
