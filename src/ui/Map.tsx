@@ -6,7 +6,7 @@ import {
 import {
   Button, IconFullscreenOutlineRegular, IconGoalOutlineRegular, IconPlusOutlineRegular, Tooltip,
   IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
-  IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
+  IconChevronDownOutlineRegular, IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { NoteContext, Sticky, type NoteNode } from './Notes.tsx'
 import { noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
@@ -60,6 +60,7 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
   const { turn, question, version, hidden, pinned, marked, reviewed, branch } = data
   const actions = useContext(Actions)!
   const full = data.expanded
+  const excerpt = !full && data.showPreview && preview(reviewed || turn.answer || turn.error || states[turn.state])
   return <div className="ac-card" data-active={selected || undefined} data-expanded={full || undefined}>
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
@@ -80,11 +81,15 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
       <NodeResizeControl position="bottom-right" minWidth={320} minHeight={270} maxWidth={980} maxHeight={1100}
         onResizeEnd={(_, size) => actions.expand(turn.id, { width: size.width, height: size.height })}
         className="ac-resize" />
-    </> : data.showPreview && <p>{preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>}
-    <button type="button" className="ac-expand-node nodrag nopan" aria-label={data.expanded ? '收起卡片' : '原地展开'}
-      title={data.expanded ? '收起卡片' : '原地展开'} aria-pressed={data.expanded}
+    </> : excerpt && <button type="button" className="ac-excerpt nodrag nopan" title="展开完整回答"
+      aria-label={'展开完整回答 · ' + excerpt} aria-expanded={false}
       onClick={e => { e.stopPropagation(); actions.expand(turn.id) }}>
-      {data.expanded ? <IconChevronUpOutlineRegular size={14} /> : <IconEyeOutlineRegular size={14} />}
+      <span>{excerpt}</span><IconChevronDownOutlineRegular size={14} />
+    </button>}
+    <button type="button" className="ac-expand-node nodrag nopan" aria-label={full ? '收起卡片' : '原地展开'}
+      title={full ? '收起卡片' : '原地展开'} aria-expanded={full}
+      onClick={e => { e.stopPropagation(); actions.expand(turn.id) }}>
+      {full ? <IconChevronUpOutlineRegular size={14} /> : <IconEyeOutlineRegular size={14} />}
     </button>
     <button type="button" className="ac-pin-node nodrag nopan" aria-label={pinned ? '取消固定' : '固定节点'}
       title={pinned ? '取消固定' : '固定节点'} aria-pressed={pinned}
@@ -117,6 +122,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   const width = useStore(s => s.width)
   const height = useStore(s => s.height)
   const ready = useStore(s => !!s.panZoom)
+  const previousNodes = useRef(nodes)
   const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean }>(undefined)
   const edges = useMemo<Edge[]>(() => cards.flatMap(card => card.parent ? [{
     id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
@@ -170,10 +176,25 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   }, [active, flow])
   useEffect(() => {
     if (!width || !height || !ready || !nodes.length) return
+    const previous = previousNodes.current
+    previousNodes.current = nodes
     const last = viewport.current
     if (last && last.width === width && last.height === height && last.active === active &&
-        last.focus === focus && last.count === nodes.length && last.manual === !!Object.keys(positions).length) return
+        last.focus === focus && last.count === nodes.length && last.manual === !!Object.keys(positions).length) {
+      const opened = nodes.find((n, i) => n.type === 'turn' && n.data.expanded &&
+        previous[i]?.id === n.id && previous[i]?.type === 'turn' && !previous[i].data.expanded)
+      if (opened) reveal(opened)
+      return
+    }
     if (active && !nodes.some(n => n.id === active)) return
+    function reveal(node: MapNode) {
+      const { x, y, zoom } = flow.getViewport()
+      const left = node.position.x * zoom + x
+      const top = node.position.y * zoom + y
+      const dx = revealAxis(left, node.width! * zoom, 20, width - 20)
+      const dy = revealAxis(top, node.height! * zoom, 64, height - 68)
+      if (dx || dy) void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: duration() })
+    }
     const frame = requestAnimationFrame(() => {
       const manual = !!Object.keys(positions).length
       viewport.current = { width, height, active, focus, count: nodes.length, manual }
@@ -194,13 +215,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
       }
       const node = active ? flow.getNode(active) : undefined
       if (!node || !last) return center(false)
-      // Keep the user's scale and the nearby branches in place when following an anchor.
-      const { x, y, zoom } = flow.getViewport()
-      const left = node.position.x * zoom + x
-      const top = node.position.y * zoom + y
-      const dx = revealAxis(left, node.width! * zoom, 20, width - 20)
-      const dy = revealAxis(top, node.height! * zoom, 64, height - 68)
-      if (dx || dy) void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: duration() })
+      reveal(node)
     })
     return () => cancelAnimationFrame(frame)
   }, [flow, ready, width, height, nodes, active, center, focus, positions, editing])
