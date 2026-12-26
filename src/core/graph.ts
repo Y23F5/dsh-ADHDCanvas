@@ -7,6 +7,7 @@ export type Link = {
   session: string
   from: TurnId
   cut: number
+  version?: boolean
   quote?: Anchor
 }
 export type Card = {
@@ -16,6 +17,7 @@ export type Card = {
   quote?: Anchor
   position: Point
   children: TurnId[]
+  versions: TurnId[]
 }
 
 export const cardSize = { width: 272, height: 148 }
@@ -30,12 +32,17 @@ export function layout(root: string, links: Link[], threads: Map<string, Turn[]>
     const from = link?.from
     const turns = threads.get(session)
     if (!turns?.length) return
-    let column = from ? nextColumn.get(from) ?? 0 : 0
-    let parent = from
+    const original = link?.version && from ? cards.get(from) : undefined
+    let parent = link?.version ? original?.parent : from
+    let column = parent ? nextColumn.get(parent) ?? 0 : 0
     for (const turn of turns) {
       const position = { x: column * step.x, y: row * step.y }
-      const branch = !!from && parent === from
-      cards.set(turn.id, { turn, parent, branch, quote: branch ? link?.quote : undefined, position, children: [] })
+      const first = turn === turns[0]
+      const branch = !!link && first
+      const versions = first && original ? original.versions : []
+      versions.push(turn.id)
+      cards.set(turn.id, { turn, parent, branch, quote: branch ? link?.quote : undefined,
+        position, children: [], versions })
       nextColumn.set(turn.id, ++column)
       parent = turn.id
     }

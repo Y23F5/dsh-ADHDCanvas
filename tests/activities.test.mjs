@@ -22,3 +22,12 @@ test('partial tool input, result and nested failure keep one position outside th
   assert.equal(call.end - call.start, 100)
   assert.equal(call.children[0].error, 'denied')
 })
+
+test('cut before inbox admission, including edited prompts', async () => {
+  const { replayCut } = await import('../src/dsh/project.ts')
+  const entries = ['turn/end', 'model/selection', 'agent/inbox/spliced', 'agent/inbox/spliced', 'turn/start']
+    .map((type, seq) => ({ event: { type, seq, data: { inserted: [{}] } } }))
+  assert.equal(replayCut(entries, 4), 1)
+  assert.equal(replayCut(entries.slice(4), 4), undefined)
+  assert.equal(replayCut([{ event: { type: 'agent/inbox/spliced', seq: 0, data: { inserted: [{}] } } }], 1), -1)
+})

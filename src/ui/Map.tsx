@@ -10,7 +10,7 @@ import { cardSize, type Card, type Point } from '../core/graph.ts'
 import { withoutQuote } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
-type MapNode = Node<{ turn: Turn; question: string }, 'turn'>
+type MapNode = Node<{ turn: Turn; question: string; version: string }, 'turn'>
 type MapProps = {
   cards: Card[]
   active?: TurnId
@@ -21,12 +21,12 @@ type MapProps = {
 
 const states = { running: '生成中', stopped: '已停止', error: '生成失败', done: '' }
 
-const TurnCard = memo(function TurnCard({ data: { turn, question }, selected }: NodeProps<MapNode>) {
+const TurnCard = memo(function TurnCard({ data: { turn, question, version }, selected }: NodeProps<MapNode>) {
   const small = useStore(s => s.transform[2] < .56)
   return <div className="ac-card" data-active={selected || undefined} data-compact={small || undefined}>
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
-      <span>第 {turn.number} 轮</span>
+      <span>第 {turn.number} 轮{version}</span>
       <span data-state={turn.state}>{states[turn.state] || turn.model}</span>
     </div>
     <strong>{preview(question) || '继续对话'}</strong>
@@ -58,15 +58,16 @@ function View({ cards, active, select, positions, moved }: MapProps) {
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
-      return cards.map(({ turn, position, quote }) => {
+      return cards.map(({ turn, position, quote, versions }) => {
+        const version = versions.length > 1 ? ' · 版本 ' + (versions.indexOf(turn.id) + 1) : ''
         const question = withoutQuote(turn.question, quote)
         const prev = byId.get(turn.id)
         const point = positions[turn.id] ?? position
         const selected = active === turn.id
-        if (prev && prev.data.turn === turn && prev.selected === selected &&
+        if (prev && prev.data.turn === turn && prev.data.version === version && prev.selected === selected &&
           (prev.dragging || (prev.position.x === point.x && prev.position.y === point.y))) return prev
         return {
-          ...prev, id: turn.id, selected, data: { turn, question }, type: 'turn',
+          ...prev, id: turn.id, selected, data: { turn, question, version }, type: 'turn',
           position: prev?.dragging ? prev.position : point,
           ...cardSize, ariaLabel: question || '继续对话',
         }

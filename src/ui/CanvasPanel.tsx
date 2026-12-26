@@ -11,6 +11,7 @@ import type { Anchor } from '../core/quote.ts'
 import { type Turn, type TurnId } from '../core/turn.ts'
 import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
+import { Versions } from './Versions.tsx'
 import { Reader } from './Reader.tsx'
 import { Composer } from './Composer.tsx'
 
@@ -105,6 +106,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
     {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote}
+      tools={<Versions canvas={canvas} card={current} select={select} sent={sent} />}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
       {current.children.length > 1 && <nav aria-label="后续分支" className="ac-trail">

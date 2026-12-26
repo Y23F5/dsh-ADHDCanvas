@@ -15,3 +15,13 @@ test('nested forks keep their source while the main thread continues', () => {
   assert.equal(new Set([...map.values()].map(c => JSON.stringify(c.position))).size, 6)
   assert.equal(map.get('c').position.x, map.get('z').position.x)
 })
+
+test('regenerated versions keep the original downstream branches and previous question', () => {
+  const map = layout('main', [
+    { session: 'alt', from: 'b', version: true }, { session: 'v3', from: 'b2', version: true },
+  ], new Map([['main', turns('a', 'b', 'c')], ['alt', turns('b2', 'd')], ['v3', turns('b3')]]))
+  assert.deepEqual(map.get('b').versions, ['b', 'b2', 'b3'])
+  assert.deepEqual(map.get('a').children, ['b', 'b2', 'b3'])
+  assert.deepEqual(map.get('b').children, ['c'])
+  assert.deepEqual(map.get('b2').children, ['d'])
+})

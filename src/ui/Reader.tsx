@@ -6,9 +6,10 @@ import { Answer } from './Answer.tsx'
 import { type Anchor, withoutQuote } from '../core/quote.ts'
 import type { Canvas } from '../dsh/board.ts'
 
-export function Reader({ canvas, turn, quote, jump, attempted, previous, next, select, close, children }: {
+export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, next, select, close, children }: {
   canvas: Canvas
   turn: Turn
+  tools: ReactNode
   quote?: Anchor
   jump?: Anchor
   attempted?: string
@@ -35,6 +36,7 @@ export function Reader({ canvas, turn, quote, jump, attempted, previous, next, s
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}
       {turn.error && <div role="alert">{turn.error}</div>}
+      {tools}
     </div>
     {children}
   </aside>

@@ -110,3 +110,6 @@
 .ac-quotation > :first-child, .ac-source { background: transparent; padding: 0; font: inherit; text-align: left; color: inherit; border: 0; overflow: hidden; flex: 1; white-space: nowrap; text-overflow: ellipsis; }
 .ac-document .ac-source { display: block; max-width: 90%; margin: 0 0 7px auto; padding: 3px 10px; font-size: 13px; border-left: 2px solid var(--ac-link); color: var(--ac-secondary); }
 .ac-quotation button:hover, .ac-document .ac-source:hover { color: var(--ac-link); }
+
+.ac-answer-tools, .ac-versions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--ac-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ac-answer-tools { margin-top: 14px; }

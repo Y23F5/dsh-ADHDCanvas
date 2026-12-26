@@ -7,8 +7,10 @@ export type Turn = {
   session: string
   number: number
   startSeq?: number
+  replayCut?: number
   endSeq?: number
   question: string
+  attachments?: boolean
   answer: string
   activity: Activity[]
   model?: string

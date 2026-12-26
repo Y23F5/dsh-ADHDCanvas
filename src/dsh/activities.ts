@@ -4,7 +4,8 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm/types'
 import type { Activity, Call } from '../core/activity.ts'
 
 export function blockText(blocks: readonly ContentBlock[]): string {
-  return blocks.map(block => block.type === 'text' ? block.text : block.type === 'image' ? '〔图片〕' : '').join('\n')
+  return blocks.map(block => block.type === 'text' ? block.text : block.type === 'image' ? '〔图片〕' :
+    block.type === 'file' ? '〔附件〕' : '').join('\n')
 }
 
 function partial(block: ToolCallBlock) {

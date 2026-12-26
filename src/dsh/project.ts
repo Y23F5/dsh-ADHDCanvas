@@ -6,12 +6,14 @@ import { type Turn, turnId } from '../core/turn.ts'
 
 function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]): Turn {
   const input: string[] = []
+  let attachments = false
   let model: string | undefined
   let error: string | undefined
   for (const row of rows) {
     switch (row.kind) {
       case 'user':
       case 'steering':
+        attachments ||= row.data.content.some(part => part.type === 'file' || part.type === 'image')
         input.push(blockText(row.data.content))
         break
       case 'assistant-step': {
@@ -29,9 +31,26 @@ function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]):
   return {
     id: turnId(session, location.turn), session, number: location.turn, model,
     startSeq: location.start?.seq, endSeq: location.end?.seq,
-    question: input.join('\n\n'), ...splitResponse(rows, !!reason), error,
+    question: input.join('\n\n'), attachments, ...splitResponse(rows, !!reason), error,
     state: error ? 'error' : !reason ? 'running' : reason.kind === 'completed' ? 'done' : 'stopped',
   }
+}
+
+// The host enqueues user input before turn/start. Fork before admission to avoid replaying it twice.
+export function replayCut(entries: SessionEventWindow['entries'], start: number) {
+  let lo = 0, hi = entries.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (entries[mid]!.event.seq < start) lo = mid + 1
+    else hi = mid
+  }
+  let cut: number | undefined
+  for (let i = lo - 1; i >= 0; i--) {
+    const { event } = entries[i]!
+    if (event.type === 'turn/end' || event.type === 'session/end-seed') return cut ?? event.seq
+    if (event.type === 'agent/inbox/spliced' && event.data.inserted.length) cut = event.seq - 1
+  }
+  return cut ?? (start === 0 ? -1 : undefined)
 }
 
 // A DSH snapshot has stable keyed readers. Reuse settled turns across stream publications.
@@ -57,6 +76,7 @@ export function projector(session: string) {
         const rows = keys.map(k => chat.nodes.get(k) as ChatNode).filter(Boolean)
         entry = { location, rows, turn: projectTurn(session, location, rows) }
         entry.turn.model ??= model
+        if (location.start) entry.turn.replayCut = replayCut(events.entries, location.start.seq)
         cache.set(number, entry)
       }
       const { turn } = entry
