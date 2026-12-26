@@ -24,12 +24,13 @@ export function SessionMenu({ host, list, links, current, select }: {
     return result
   }, [spaces])
   const nested = useMemo(() => new Set(links.filter(l => list.byId[l.root as SessionId]).map(l => l.session)), [links, list.byId])
+  const archived = useMemo(() => new Set(spaces.archivedSessionIds), [spaces])
   const title = list.byId[current]?.displayTitle ?? '选择会话'
   const filter = query.trim().toLowerCase()
   const close = () => { toggle(false); search('') }
   const items = open ? list.ids.flatMap(id => {
     const row = list.byId[id]!
-    if (id !== current && (row.blank || nested.has(id) || row.origin === 'side' || row.origin === 'subagent')) return []
+    if (id !== current && (row.blank || archived.has(id) || nested.has(id) || row.origin === 'side' || row.origin === 'subagent')) return []
     const space = names.get(id)
     if (filter && ![space, row.displayTitle, id].some(s => s?.toLowerCase().includes(filter))) return []
     const detail = timestamp.format(row.updatedAt)
