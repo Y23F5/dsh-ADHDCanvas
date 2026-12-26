@@ -105,6 +105,12 @@ const accessibility = {
 }
 const duration = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240
 
+function revealAxis(start: number, size: number, min: number, max: number) {
+  // When a card is larger than the viewport, show the start of its content.
+  if (start < min || size > max - min) return min - start
+  return Math.min(0, max - start - size)
+}
+
 function View({ cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
@@ -176,24 +182,25 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
         void flow.setCenter(note.position.x + noteSize.width / 2, note.position.y + noteSize.height / 2 + (active ? 0 : 74), { zoom: 1, duration: duration() })
         return
       }
-      const all = flow.getNodesBounds(nodes)
-      const fit = Math.min(1, (width - 64) / all.width, (height - 140) / all.height)
-      const zoom = flow.getZoom()
-      const node = active ? flow.getNode(active) : undefined
-      if (!last || width !== last.width || height !== last.height || focus !== last.focus ||
-          (last.manual && !manual) || last.count !== nodes.length) {
+      const reflow = !last || width !== last.width || height !== last.height || focus !== last.focus ||
+        (last.manual && !manual) || last.count !== nodes.length
+      if (reflow) {
+        const all = flow.getNodesBounds(nodes)
+        const fit = Math.min(1, (width - 64) / all.width, (height - 140) / all.height)
         if (fit > .58) {
           void flow.setCenter(all.x + all.width / 2, all.y + all.height / 2, { zoom: fit })
           return
         }
-      } else if (node) {
-        const view = flow.getViewport()
-        const x = node.position.x * zoom + view.x
-        const y = node.position.y * zoom + view.y
-        if (x >= 16 && y >= 64 && x + node.width! * zoom < width - 16 &&
-          y + node.height! * zoom < height - 68 && zoom >= .65) return
       }
-      center(!!last && width === last.width)
+      const node = active ? flow.getNode(active) : undefined
+      if (!node || !last) return center(false)
+      // Keep the user's scale and the nearby branches in place when following an anchor.
+      const { x, y, zoom } = flow.getViewport()
+      const left = node.position.x * zoom + x
+      const top = node.position.y * zoom + y
+      const dx = revealAxis(left, node.width! * zoom, 20, width - 20)
+      const dy = revealAxis(top, node.height! * zoom, 64, height - 68)
+      if (dx || dy) void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: duration() })
     })
     return () => cancelAnimationFrame(frame)
   }, [flow, ready, width, height, nodes, active, center, focus, positions, editing])
