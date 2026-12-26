@@ -4,7 +4,7 @@ import { Feed, type History } from '../dsh/feed.ts'
 import type { Link } from '../core/graph.ts'
 
 // Keep an event connection for the reader, the root, and active replies. Read other lanes in small batches.
-export function useThreads(host: Host, root: SessionId, links: Link[], focus: string, running: string[]) {
+export function useThreads(host: Host, root: SessionId, links: Link[], focus: string, running: string[], through?: { session: SessionId; seq?: number }) {
   const [histories, update] = useState(new Map<string, History>())
   const feeds = useRef(new Map<string, Feed>())
   const ids = useMemo(() => [root, ...links.map(l => l.session)], [links, root])
@@ -33,12 +33,12 @@ export function useThreads(host: Host, root: SessionId, links: Link[], focus: st
       try {
         pool.set(id, new Feed(host, id as SessionId, next => {
           update(prev => new Map(prev).set(id, next))
-        }, cut))
+        }, cut, through?.session === id ? through.seq : undefined))
       } catch (error) {
         update(prev => new Map(prev).set(id, { turns: [], loading: false, running: false, older: false, error: String(error) }))
       }
     }
-  }, [host, ids, histories, root, links, focus, running])
+  }, [host, ids, histories, root, links, focus, running, through])
   return {
     histories,
     older: (id: string) => feeds.current.get(id)?.older(),

@@ -1,0 +1,42 @@
+export type Anchor = {
+  text: string
+  offset: number
+  prefix: string
+  suffix: string
+}
+
+export function anchorAt(body: string, start: number, end: number): Anchor | undefined {
+  const selection = body.slice(start, end)
+  const text = selection.trim()
+  if (!text) return
+  const offset = start + selection.indexOf(text)
+  const right = offset + text.length
+  return { text, offset, prefix: body.slice(Math.max(0, offset - 32), offset), suffix: body.slice(right, right + 32) }
+}
+
+export function locate(body: string, anchor: Anchor) {
+  const { text, prefix, suffix, offset } = anchor
+  if (!text) return -1
+  let best = -1
+  let score = -1
+  let tied = false
+  for (let i = body.indexOf(text); i >= 0; i = body.indexOf(text, i + 1)) {
+    const end = i + text.length
+    let left = 0, right = 0
+    while (left < prefix.length && prefix[prefix.length - left - 1] === body[i - left - 1]) left++
+    while (right < suffix.length && suffix[right] === body[end + right]) right++
+    const quality = (left + right) * 2 + Number(offset === i)
+    if (quality > score) { score = quality; best = i; tied = false }
+    else if (quality === score) tied = true
+  }
+  return tied ? -1 : best
+}
+
+export function withQuote(text: string, anchor?: Anchor) {
+  return anchor ? '> ' + anchor.text.replace(/\r?\n/g, '\n> ') + '\n\n' + text : text
+}
+
+export function withoutQuote(question: string, anchor?: Anchor) {
+  const prefix = withQuote('', anchor)
+  return question.startsWith(prefix) ? question.slice(prefix.length) : question
+}

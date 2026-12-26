@@ -1,4 +1,5 @@
 import { applyModel, type ModelSelection } from './models.ts'
+import type { Anchor } from '../core/quote.ts'
 import type { Turn } from '../core/turn.ts'
 import type { Canvas } from './board.ts'
 import type { Host, SessionId } from './contract.ts'
@@ -22,11 +23,11 @@ export async function prompt(host: Host, id: SessionId, question: string, model?
   })
 }
 
-export async function branch(canvas: Canvas, from: Turn) {
+export async function branch(canvas: Canvas, from: Turn, quote?: Anchor) {
   const { endSeq } = from
   if (endSeq === undefined) throw Error('这轮对话尚未结束')
   const id = await canvas.host.sessions.fork({ sessionId: from.session as SessionId, atSeq: endSeq })
-  canvas.remember({ root: canvas.rootOf(from.session), session: id, from: from.id, cut: endSeq })
+  canvas.remember({ root: canvas.rootOf(from.session), session: id, from: from.id, cut: endSeq, quote })
   return id
 }
 

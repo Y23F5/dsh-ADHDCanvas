@@ -4,6 +4,7 @@ import { Button, IconHubOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-
 import base from '@xyflow/react/dist/base.css'
 import css from './ui/canvas.css'
 import { createCanvas } from './dsh/board.ts'
+import { registerChatActions } from './ui/ChatActions.tsx'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
 
 export const name = 'adhdcanvas'
@@ -19,6 +20,7 @@ export function apply(ctx: Context) {
     return () => style.remove()
   }, 'Canvas styles')
 
+  registerChatActions(ctx, canvas, panel)
   ctx.slots.inject('main', () => ctx.slots.register(
     { name: 'main', key: panel }, () => <CanvasPanel canvas={canvas} />,
   ))

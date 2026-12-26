@@ -1,4 +1,5 @@
 import type { SessionBinding, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionSeq } from '@deepseek-ai/dsh-session/types'
 import type { Host, SessionId } from './contract.ts'
 import type { Turn } from '../core/turn.ts'
 import { projector } from './project.ts'
@@ -20,12 +21,15 @@ export class Feed {
   private disposed = false
   private binding?: SessionBinding
 
-  constructor(host: Host, session: SessionId, private publish: (state: History) => void, cut?: number) {
+  constructor(host: Host, session: SessionId, private publish: (state: History) => void, cut?: number, through?: number) {
     const project = projector(session)
     this.ref = host.sessions.retain(session, { source: 'adhdCanvas', facets: { conversation: true } })
     void this.ref.ready.then(binding => {
       if (this.disposed) return
       this.binding = binding
+      if (through !== undefined && binding.session.getSnapshot().hasMore) {
+        void binding.session.loadThrough(through as SessionSeq)
+      }
       const chat = host.uiConversation.binding(binding).target('chat')
       const render = () => {
         this.frame = 0

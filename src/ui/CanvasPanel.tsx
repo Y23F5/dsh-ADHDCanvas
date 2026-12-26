@@ -7,6 +7,7 @@ import { currentSession, type SessionId } from '../dsh/contract.ts'
 import { boardPreferences, type Canvas, type OpenRequest } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
 import { layout, pathTo, type Link } from '../core/graph.ts'
+import type { Anchor } from '../core/quote.ts'
 import { type Turn, type TurnId } from '../core/turn.ts'
 import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
@@ -45,8 +46,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [focus, focusOn] = useState<string>(() => request?.session ??
     links.find(l => prefs.selected?.startsWith(l.session + ':'))?.session ?? root)
   const [selected, choose] = useState(request?.turn ?? (request ? undefined : prefs.selected))
+  const [jump, reveal] = useState(request?.quote)
   const [reading, read] = useState(!!request?.turn)
-  const { histories, older } = useThreads(canvas.host, root, links, focus, running)
+  const { histories, older } = useThreads(canvas.host, root, links, focus, running, request)
   const history = histories.get(focus) ?? initialHistory
   useEffect(() => {
     if (focus !== root && !links.some(l => l.session === focus)) {
@@ -58,7 +60,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     [root, links, histories])
   const all = useMemo(() => [...cards.values()], [cards])
   const turns = useMemo(() => all.map(c => c.turn), [all])
-  const active = (selected && cards.get(selected)?.turn) || history.turns.at(-1)
+  const requested = selected && cards.get(selected)?.turn
+  const locating = selected === request?.turn && !!selected && !requested && history.loading
+  const active = requested || (locating ? undefined : history.turns.at(-1))
   const current = active && cards.get(active.id)
   const path = active ? pathTo(cards, active.id) : []
   const session = focus as SessionId
@@ -67,7 +71,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     if (active && (!selected || selected === active.id) && store.getSnapshot().selected !== active.id)
       store.set({ ...store.getSnapshot(), selected: active.id })
   }, [active, selected, store])
-  function select(id: TurnId) {
+  function select(id: TurnId, anchor?: Anchor) {
+    reveal(anchor)
     const turn = cards.get(id)?.turn
     if (!turn) return
     focusOn(turn.session)
@@ -75,6 +80,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     read(true)
   }
   function sent(id: SessionId) {
+    reveal(undefined)
     focusOn(id)
     choose(undefined)
     read(true)
@@ -94,9 +100,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         {history.loading ? '读取会话…' : '在这个会话里提出第一个问题'}
         {!history.loading && composer}
       </div>}
+      {selected && selected === request?.turn && !requested && !history.loading && !history.error &&
+        <div className="ac-error" role="alert">这轮对话尚未载入</div>}
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
-    {active && current && reading && <Reader turn={active}
+    {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
       {current.children.length > 1 && <nav aria-label="后续分支" className="ac-trail">
@@ -157,7 +165,7 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
       </Tooltip>
     </header>
     {error && <div role="alert">{error}</div>}
-    {root ? <Board canvas={canvas} key={root + ':' + (request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
+    {root ? <Board canvas={canvas} key={root + ':' + (request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
       <div className="ac-empty"><IconHubOutlineRegular size={32} />
         <Button variant="primary" disabled={busy} onClick={() => void create()}>新建对话</Button>
       </div>}
