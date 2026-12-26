@@ -9,6 +9,7 @@ import { initialHistory } from '../dsh/feed.ts'
 import { expandedSize, layout, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, withoutQuote } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
+import { SessionMenu } from './SessionMenu.tsx'
 import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
 import { ReviewSwitch } from './Review.tsx'
@@ -245,11 +246,8 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
         <IconChevronLeftOutlineRegular /> 对话
       </Button>
       <span className="ac-separator" /><strong>Canvas</strong>
-      {root && <select aria-label="选择会话" value={root} onChange={e => open({ session: e.target.value as SessionId })}>
-        {list.ids.filter(id => id === root || ((!list.byId[id]?.blank && !list.byId[id]?.parentId) &&
-          (canvas.rootOf(id) === id || !available.has(canvas.rootOf(id))))).map(id =>
-          <option key={id} value={id}>{list.byId[id]?.displayTitle}</option>)}
-      </select>}
+      {root && <SessionMenu host={host} links={links} list={list} current={root}
+        select={id => { report(''); pin(id); open(undefined) }} />}
       <Tooltip label="新建画布" portal side="bottom">
         <Button size="sm" aria-label="新建画布" disabled={busy} onClick={() => void create()}><IconPlusOutlineRegular /></Button>
       </Tooltip>
