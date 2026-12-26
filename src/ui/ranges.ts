@@ -47,7 +47,8 @@ export function reveal(root: HTMLElement, anchor: Anchor) {
   if (scroller) {
     const rect = range.getBoundingClientRect()
     const area = scroller.getBoundingClientRect()
-    scroller.scrollBy({ top: rect.top - area.top - area.height * .36,
+    const scale = area.width / (scroller as HTMLElement).offsetWidth || 1
+    scroller.scrollBy({ top: (rect.top - area.top - area.height * .36) / scale,
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }
   return true

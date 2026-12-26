@@ -8,7 +8,7 @@ import { markText, readSelection, reveal } from './ranges.ts'
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
 const empty: Anchor[] = []
 
-export function Answer({ turn, canvas, jump }: { turn: Turn; canvas: Canvas; jump?: Anchor }) {
+export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canvas; jump?: Anchor; onAsk?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pick, setPick] = useState<{ anchor: Anchor; left: number; top: number }>()
   const [focus, point] = useState<Anchor | undefined>(jump)
@@ -35,10 +35,11 @@ export function Answer({ turn, canvas, jump }: { turn: Turn; canvas: Canvas; jum
       if (!selected) return setPick(undefined)
       const box = root!.getBoundingClientRect()
       const { anchor, rect } = selected
-      const y = rect.top - box.top
-      const top = rect.top - 45 < (root!.closest('.ac-document')?.getBoundingClientRect().top ?? 0)
-        ? rect.bottom - box.top + 5 : y - 42
-      setPick({ anchor, top, left: Math.max(82, Math.min(box.width - 82, rect.left - box.left + rect.width / 2)) })
+      const scale = box.width / root!.offsetWidth || 1
+      const y = (rect.top - box.top) / scale
+      const top = rect.top - 45 * scale < (root!.closest('.ac-document')?.getBoundingClientRect().top ?? 0)
+        ? (rect.bottom - box.top) / scale + 5 : y - 42
+      setPick({ anchor, top, left: Math.max(82, Math.min(box.width / scale - 82, (rect.left - box.left + rect.width / 2) / scale)) })
     }
     document.addEventListener('selectionchange', update)
     return () => document.removeEventListener('selectionchange', update)
@@ -48,7 +49,7 @@ export function Answer({ turn, canvas, jump }: { turn: Turn; canvas: Canvas; jum
     if (!pick) return
     window.getSelection()?.removeAllRanges()
     point(undefined)
-    if (ask) canvas.quote(turn.id, pick.anchor)
+    if (ask) { canvas.quote(turn.id, pick.anchor); onAsk?.() }
     else canvas.toggleMark(turn.id, pick.anchor)
   }
   return <>

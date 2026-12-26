@@ -1,13 +1,17 @@
 import { createContext, memo, useContext, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
-  Background, Handle, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow,
+  Background, Handle, NodeResizeControl, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow,
   useStore, type Edge, type Node, type NodeProps,
 } from '@xyflow/react'
 import {
   Button, IconFullscreenOutlineRegular, IconGoalOutlineRegular, IconPlusOutlineRegular, Tooltip,
   IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
+  IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { cardSize, type VisibleCard, type Point } from '../core/graph.ts'
+import { type Size, type VisibleCard, type Point } from '../core/graph.ts'
+import { Answer } from './Answer.tsx'
+import { ActivityLog } from './ActivityLog.tsx'
+import type { Canvas } from '../dsh/board.ts'
 import { withoutQuote } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
@@ -15,6 +19,7 @@ type NodeData = {
   turn: Turn
   question: string
   version: string
+  expanded: boolean
   hidden: number
   children: number
   pinned: boolean
@@ -23,9 +28,11 @@ type NodeData = {
   branch: boolean
 }
 type MapNode = Node<NodeData, 'turn'>
-const Actions = createContext<Pick<MapProps, 'fold' | 'pin'> | null>(null)
+const Actions = createContext<Pick<MapProps, 'fold' | 'pin' | 'canvas' | 'expand' | 'select'> | null>(null)
 type MapProps = {
   cards: VisibleCard[]
+  canvas: Canvas
+  expand: (id: TurnId, size?: Size) => void
   fold: (id: TurnId) => void
   pin: (id: TurnId) => void
   pins: TurnId[]
@@ -46,14 +53,33 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<MapNode>) 
   const { turn, question, version, hidden, pinned, marked, reviewed, branch } = data
   const actions = useContext(Actions)!
   const small = useStore(s => s.transform[2] < .56)
-  return <div className="ac-card" data-active={selected || undefined} data-compact={small || undefined}>
+  const full = data.expanded
+  return <div className="ac-card" data-active={selected || undefined} data-compact={(small && !full) || undefined} data-expanded={full || undefined}>
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
       <span>{branch && !version ? '分支 · ' : ''}第 {turn.number} 轮{version}</span>
       <span data-state={turn.state}>{states[turn.state] || (reviewed ? '已复核修订' : marked ? marked + ' 处划线' : turn.model)}</span>
     </div>
     <strong>{preview(question) || '继续对话'}</strong>
-    <p>{preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>
+    {full ? <>
+      <div className="ac-document ac-inline nodrag nopan nowheel" onClick={e => e.stopPropagation()}>
+        <ActivityLog steps={turn.activity} />
+        {turn.answer && <Answer canvas={actions.canvas} turn={reviewed ? { ...turn, answer: reviewed } : turn}
+          onAsk={() => actions.select(turn.id)} />}
+        {turn.error && <div role="alert">{turn.error}</div>}
+      </div>
+      <Button className="nodrag ac-continue" size="sm" onClick={e => { e.stopPropagation(); actions.select(turn.id) }}>
+        阅读与追问 <IconRightUpOutlineRegular />
+      </Button>
+      <NodeResizeControl position="bottom-right" minWidth={320} minHeight={270} maxWidth={980} maxHeight={1100}
+        onResizeEnd={(_, size) => actions.expand(turn.id, { width: size.width, height: size.height })}
+        className="ac-resize" />
+    </> : <p>{preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>}
+    <button type="button" className="ac-expand-node nodrag nopan" aria-label={data.expanded ? '收起卡片' : '原地展开'}
+      title={data.expanded ? '收起卡片' : '原地展开'} aria-pressed={data.expanded}
+      onClick={e => { e.stopPropagation(); actions.expand(turn.id) }}>
+      {data.expanded ? <IconChevronUpOutlineRegular size={14} /> : <IconEyeOutlineRegular size={14} />}
+    </button>
     <button type="button" className="ac-pin-node nodrag nopan" aria-label={pinned ? '取消固定' : '固定节点'}
       title={pinned ? '取消固定' : '固定节点'} aria-pressed={pinned}
       onClick={e => { e.stopPropagation(); actions.pin(turn.id) }}><IconPinOutlineRegular size={14} /></button>
@@ -88,20 +114,21 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
-      return cards.map(({ turn, position, quote, versions, hiddenCount, children, branch }) => {
+      return cards.map(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded }) => {
         const version = versions.length > 1 ? ' · 版本 ' + (versions.indexOf(turn.id) + 1) : ''
         const question = withoutQuote(turn.question, quote)
         const prev = byId.get(turn.id)
         const point = focus ? position : positions[turn.id] ?? position
         const selected = active === turn.id
-        const data: NodeData = { turn, question, version, hidden: hiddenCount, branch, children: children.length,
+        const data: NodeData = { turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
           pinned: pins.includes(turn.id), marked: markings[turn.id]?.length ?? 0, reviewed: reviewed[turn.id]?.revised }
-        if (prev && prev.selected === selected && (Object.keys(data) as (keyof NodeData)[]).every(k => prev.data[k] === data[k]) &&
+        if (prev?.resizing) return prev
+        if (prev && prev.width === size.width && prev.height === size.height && prev.selected === selected && (Object.keys(data) as (keyof NodeData)[]).every(k => prev.data[k] === data[k]) &&
           (prev.dragging || (prev.position.x === point.x && prev.position.y === point.y))) return prev
         return {
           ...prev, id: turn.id, selected, data, type: 'turn',
           position: prev?.dragging ? prev.position : point,
-          ...cardSize, ariaLabel: question || '继续对话',
+          ...size, ariaLabel: question || '继续对话',
         }
       })
     })
@@ -109,7 +136,7 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
   const center = useCallback((animated: boolean) => {
     const node = active ? flow.getNode(active) : undefined
     if (!node) return
-    void flow.setCenter(node.position.x + cardSize.width / 2, node.position.y + cardSize.height / 2,
+    void flow.setCenter(node.position.x + node.width! / 2, node.position.y + node.height! / 2,
       { zoom: animated ? Math.max(.78, flow.getZoom()) : 1, duration: animated ? duration() : 0 })
   }, [active, flow])
   useEffect(() => {
@@ -135,8 +162,8 @@ function View({ cards, active, select, positions, moved, pins, markings, reviewe
         const view = flow.getViewport()
         const x = node.position.x * zoom + view.x
         const y = node.position.y * zoom + view.y
-        if (x >= 16 && y >= 64 && x + cardSize.width * zoom < width - 16 &&
-          y + cardSize.height * zoom < height - 68 && zoom >= .65) return
+        if (x >= 16 && y >= 64 && x + node.width! * zoom < width - 16 &&
+          y + node.height! * zoom < height - 68 && zoom >= .65) return
       }
       center(!!last && width === last.width)
     })
@@ -187,6 +214,7 @@ function Zoom() {
 }
 
 export function CanvasMap(props: MapProps) {
-  const actions = useMemo(() => ({ fold: props.fold, pin: props.pin }), [props.fold, props.pin])
+  const { canvas, expand, fold, pin, select } = props
+  const actions = useMemo(() => ({ canvas, expand, fold, pin, select }), [canvas, expand, fold, pin, select])
   return <Actions.Provider value={actions}><ReactFlowProvider><View {...props} /></ReactFlowProvider></Actions.Provider>
 }

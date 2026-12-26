@@ -6,7 +6,7 @@ import {
 import { currentSession, type SessionId } from '../dsh/contract.ts'
 import { boardPreferences, type Canvas, type OpenRequest } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
-import { layout, pathTo, projectMap, type Link } from '../core/graph.ts'
+import { expandedSize, layout, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, withoutQuote } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { useThreads } from './useThreads.ts'
@@ -84,8 +84,15 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const route = useMemo(() => new Set(active ? pathTo(cards, active.id).map(c => c.turn.id) : []),
     [cards, active?.id])
   const pins = prefs.pins ?? none
-  const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus),
-    [cards, active?.id, prefs.folded, pathFocus])
+  const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes),
+    [cards, active?.id, prefs.folded, pathFocus, prefs.sizes])
+  const expand = useCallback((id: TurnId, next?: Size) => {
+    const current = store.getSnapshot()
+    const sizes = { ...current.sizes }
+    if (next || !sizes[id]) sizes[id] = next ?? expandedSize
+    else delete sizes[id]
+    store.set({ ...current, sizes })
+  }, [store])
   const pin = useCallback((id: TurnId) => {
     const current = store.getSnapshot()
     const ids = current.pins ?? []
@@ -129,7 +136,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     leaf={active === history.turns.at(-1)} running={history.running} sent={sent} />
   return <div className="ac-body">
     <div className="ac-map">
-      {all.length > 0 && <CanvasMap cards={all} active={active?.id} select={select} positions={prefs.positions}
+      {all.length > 0 && <CanvasMap canvas={canvas} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
         focus={pathFocus} toggleFocus={() => setPathFocus(!pathFocus)}
         tidy={() => { store.set({ ...prefs, positions: {} }); setPathFocus(false) }}

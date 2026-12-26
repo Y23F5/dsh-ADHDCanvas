@@ -30,3 +30,11 @@ test('regenerated versions keep the original downstream branches and previous qu
   assert.deepEqual(map.get('b').children, ['c'])
   assert.deepEqual(map.get('b2').children, ['d'])
 })
+
+test('expanded cards reserve a full column and lane for their measured bounds', () => {
+  const cards = layout('main', [{ session: 'fork', from: 'a' }],
+    new Map([['main', turns('a', 'b')], ['fork', turns('c')]]))
+  const [a, b, c] = projectMap(cards, 'a', [], false, { a: { width: 512, height: 420 } })
+  assert.ok(b.position.x > a.position.x + a.size.width)
+  assert.ok(c.position.y > b.position.y + b.size.height)
+})

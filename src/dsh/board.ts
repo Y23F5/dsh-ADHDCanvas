@@ -1,6 +1,6 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createReviews } from './reviews.ts'
-import type { Link, Point } from '../core/graph.ts'
+import type { Link, Point, Sizes } from '../core/graph.ts'
 import type { Anchor } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { Host, SessionId } from './contract.ts'
@@ -56,6 +56,7 @@ export type Preferences = {
   selected?: TurnId
   folded?: TurnId[]
   pins?: TurnId[]
+  sizes?: Sizes
 }
 
 export function boardPreferences(id: string) {

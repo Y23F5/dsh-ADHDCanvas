@@ -20,7 +20,9 @@ export type Card = {
 }
 
 export const cardSize = { width: 272, height: 148 }
-export const step = { x: cardSize.width + 70, y: cardSize.height + 54 }
+export const expandedSize = { width: 408, height: 404 }
+export type Size = typeof cardSize
+export type Sizes = Record<TurnId, Size>
 
 export function layout(root: string, links: Link[], threads: Map<string, Turn[]>) {
   const cards = new Map<TurnId, Card>()
@@ -57,10 +59,10 @@ export function pathTo(cards: Map<TurnId, Card>, id: TurnId) {
   return path.reverse()
 }
 
-export type VisibleCard = Card & { position: Point; folded: boolean; hiddenCount: number; onPath: boolean }
+export type VisibleCard = Card & { position: Point; size: Size; expanded: boolean; folded: boolean; hiddenCount: number; onPath: boolean }
 
 // Each visible subtree gets contiguous rows. Main replies stay on their parent's baseline.
-export function projectMap(cards: Map<TurnId, Card>, active: TurnId | undefined, folds: readonly TurnId[], focus: boolean) {
+export function projectMap(cards: Map<TurnId, Card>, active: TurnId | undefined, folds: readonly TurnId[], focus: boolean, sizes: Sizes = {}) {
   const path = new Set(active ? pathTo(cards, active).map(c => c.turn.id) : [])
   const hidden = new Set(folds)
   const descendants = new Map<TurnId, number>()
@@ -71,6 +73,8 @@ export function projectMap(cards: Map<TurnId, Card>, active: TurnId | undefined,
     } else roots.push(card)
   }
   const result: VisibleCard[] = []
+  const widths: number[] = []
+  const heights: number[] = []
   const stack = roots.map(card => ({ card, level: 0, reuse: false }))
   let lane = -1
   while (stack.length) {
@@ -81,13 +85,29 @@ export function projectMap(cards: Map<TurnId, Card>, active: TurnId | undefined,
     if (!reuse) lane++
     const folded = hidden.has(id) && card.children.length > 0 && (!onPath || active === id)
     result.push({ ...card, folded, onPath, hiddenCount: folded ? descendants.get(id)! : 0,
-      position: { x: level * step.x, y: lane * step.y } })
+      position: { x: level, y: lane }, expanded: !!sizes[id], size: sizes[id] ?? cardSize })
+    widths[level] = Math.max(widths[level] ?? 0, (sizes[id] ?? cardSize).width)
+    heights[lane] = Math.max(heights[lane] ?? 0, (sizes[id] ?? cardSize).height)
     if (folded) continue
     const next = focus ? card.children.filter(k => path.has(k) || id === active) : card.children
     for (let i = next.length - 1; i >= 0; i--) {
       const child = cards.get(next[i]!)
       if (child) stack.push({ card: child, level: level + 1, reuse: i === 0 })
     }
+  }
+  function offsets(sizes: number[], gap: number) {
+    let start = 0
+    return sizes.map(size => {
+      const center = start + size / 2
+      start += size + gap
+      return center
+    })
+  }
+  const columns = offsets(widths, 70)
+  const rows = offsets(heights, 54)
+  for (const { position, size } of result) {
+    position.x = columns[position.x]! - size.width / 2
+    position.y = rows[position.y]! - size.height / 2
   }
   return result
 }
