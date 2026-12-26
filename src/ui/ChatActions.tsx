@@ -5,6 +5,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button, IconHubOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Canvas } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
+import { ownerOf } from '../core/graph.ts'
 import { turnId } from '../core/turn.ts'
 import { currentSelection, markText } from './ranges.ts'
 
@@ -16,7 +17,7 @@ function source(canvas: Canvas, session: SessionId, turn: number) {
   const links = canvas.links.getSnapshot()
   for (let i = links.length - 1; i >= 0 && seq !== undefined; i--) {
     const link = links[i]!
-    if (link.session === owner && seq <= link.cut) owner = link.from.slice(0, link.from.lastIndexOf(':')) as SessionId
+    if (link.session === owner && seq <= link.cut) owner = ownerOf(link.from) as SessionId
   }
   return { session: owner, turn: turnId(owner, turn), seq }
 }

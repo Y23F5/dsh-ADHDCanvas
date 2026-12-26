@@ -61,7 +61,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [composing, compose] = useState<Note>()
   const [jump, reveal] = useState(request?.quote)
   const [reading, read] = useState(!!request?.turn)
-  const { histories, older } = useThreads(canvas.host, root, links, focus, running, request)
+  const { histories, older } = useThreads(canvas.host, root, links, focus, running, prefs.history, request)
   const history = histories.get(focus) ?? initialHistory
   useEffect(() => {
     if (focus !== root && !links.some(l => l.session === focus)) {
@@ -81,12 +81,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     for (const { turn } of cards.values()) canvas.reviews.load(turn)
   }, [canvas, cards])
   const requested = selected && cards.get(selected)?.turn
-  const locating = selected === request?.turn && !!selected && !requested && history.loading
+  const locating = !!selected && !requested && history.loading
   const active = requested || (locating ? undefined : history.turns.at(-1))
   const current = active && cards.get(active.id)
-  const path = active ? pathTo(cards, active.id) : []
-  const route = useMemo(() => new Set(active ? pathTo(cards, active.id).map(c => c.turn.id) : []),
-    [cards, active?.id])
+  const path = useMemo(() => active ? pathTo(cards, active.id) : [], [cards, active?.id])
+  const route = useMemo(() => new Set(path.map(c => c.turn.id)), [path])
   const pins = prefs.pins ?? none
   const all = useMemo(() => projectMap(cards, active?.id, prefs.folded ?? none, pathFocus, prefs.sizes),
     [cards, active?.id, prefs.folded, pathFocus, prefs.sizes])
@@ -116,8 +115,12 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const session = focus as SessionId
   useEffect(() => { onFocus(session) }, [session, onFocus])
   useEffect(() => {
-    if (active && (!selected || selected === active.id) && store.getSnapshot().selected !== active.id)
-      store.set({ ...store.getSnapshot(), selected: active.id })
+    if (!active || (selected && selected !== active.id)) return
+    const prefs = store.getSnapshot()
+    const seq = active.startSeq
+    const history = seq !== undefined && seq < (prefs.history?.[active.session] ?? Infinity)
+      ? { ...prefs.history, [active.session]: seq } : prefs.history
+    if (prefs.selected !== active.id || prefs.history !== history) store.set({ ...prefs, history, selected: active.id })
   }, [active, selected, store])
   function select(id: TurnId, anchor?: Anchor) {
     reveal(anchor)
@@ -139,8 +142,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const updateNote = useCallback((note: Note, remove?: boolean) => {
     const p = store.getSnapshot()
     const notes = (p.notes ?? []).filter(n => !remove || n.id !== note.id).map(n => n.id === note.id ? note : n)
+    if (!remove) return store.set({ ...p, notes })
     const positions = { ...p.positions }
-    if (remove) delete positions[note.id]
+    delete positions[note.id]
     store.set({ ...p, positions, notes })
   }, [store])
   function addNote() {

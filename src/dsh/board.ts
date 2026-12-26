@@ -57,6 +57,7 @@ export type Preferences = {
   notes?: Note[]
   positions: Record<TurnId, Point>
   selected?: TurnId
+  history?: Record<string, number>
   folded?: TurnId[]
   pins?: TurnId[]
   sizes?: Sizes

@@ -35,7 +35,7 @@ export async function branch(canvas: Canvas, from: Turn, quote?: Anchor) {
   const { endSeq } = from
   if (endSeq === undefined) throw Error('这轮对话尚未结束')
   const id = await canvas.host.sessions.fork({ sessionId: from.session as SessionId, atSeq: endSeq })
-  canvas.remember({ root: canvas.rootOf(from.session), session: id, from: from.id, cut: endSeq, quote })
+  canvas.remember({ root: canvas.rootOf(from.session), session: id, from: from.id, sourceSeq: from.startSeq, cut: endSeq, quote })
   return id
 }
 
@@ -56,7 +56,7 @@ export async function regenerate(canvas: Canvas, card: Card) {
     ? await canvas.host.sessions.fork({ sessionId: source, atSeq: cut })
     : await canvas.createInWorkspace(source)
   await prompt(canvas.host, session, turn.question, model)
-  canvas.remember({ root: canvas.rootOf(source), session, from: turn.id, cut, version: true, quote })
+  canvas.remember({ root: canvas.rootOf(source), session, from: turn.id, sourceSeq: turn.startSeq, cut, version: true, quote })
   canvas.reviews.watch(session, turn.number - 1, turn.question)
   canvas.submitted.set(session, { after: turn.number - 1, text: turn.question })
   return session

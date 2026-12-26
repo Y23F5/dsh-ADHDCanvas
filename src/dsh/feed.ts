@@ -35,10 +35,11 @@ export class Feed {
         this.frame = 0
         const view = chat.getSnapshot()
         const state = binding.session.getSnapshot()
+        const events = binding.eventSource.getSnapshot()
         this.publish({
-          turns: view ? project(view, binding.eventSource.getSnapshot(), cut) : [],
+          turns: view ? project(view, events, cut) : [],
           running: state.running, loading: state.openState === 'loading' || state.loadingOlder,
-          older: state.hasMore,
+          older: state.hasMore && (cut === undefined || (events.entries[0]?.event.seq ?? Infinity) > cut + 1),
           error: state.openError?.message ?? (state.removed ? '会话已移除' :
             state.historyLoadStatus === 'error' ? '读取较早的对话失败' : undefined),
         })

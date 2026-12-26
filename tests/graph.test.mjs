@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layout, pathTo, projectMap } from '../src/core/graph.ts'
+import { historyPlan, layout, pathTo, projectMap } from '../src/core/graph.ts'
 
 const turns = (...ids) => ids.map(id => ({ id }))
 
@@ -37,4 +37,12 @@ test('expanded cards reserve a full column and lane for their measured bounds', 
   const [a, b, c] = projectMap(cards, 'a', [], false, { a: { width: 512, height: 420 } })
   assert.ok(b.position.x > a.position.x + a.size.width)
   assert.ok(c.position.y > b.position.y + b.size.height)
+})
+
+test('history starts at the earliest source, fork, saved turn or quote on each lane', () => {
+  const plan = historyPlan([
+    { session: 'fork', from: 'main:3', sourceSeq: 82, cut: 107 },
+    { session: 'v2', from: 'fork:5', sourceSeq: 262, cut: 259, version: true },
+  ], { main: 500, fork: 155 }, { session: 'main', seq: 18 })
+  assert.deepEqual([...plan], [['main', 18], ['fork', 108], ['v2', 260]])
 })

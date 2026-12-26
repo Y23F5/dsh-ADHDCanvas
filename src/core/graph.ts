@@ -6,10 +6,29 @@ export type Link = {
   root: string
   session: string
   from: TurnId
+  sourceSeq?: number
   cut: number
   version?: boolean
   quote?: Anchor
 }
+export function ownerOf(id: TurnId) {
+  return id.slice(0, id.lastIndexOf(':'))
+}
+
+// DSH materializes only a recent history window. Include the source of a fork and its first new turn.
+export function historyPlan(links: Link[], saved: Record<string, number> = {}, jump?: { session: string; seq?: number }) {
+  const earliest = new Map(Object.entries(saved))
+  const add = (session: string, seq?: number) => {
+    if (seq !== undefined) earliest.set(session, Math.min(seq, earliest.get(session) ?? Infinity))
+  }
+  for (const link of links) {
+    add(ownerOf(link.from), link.sourceSeq)
+    add(link.session, link.cut + 1)
+  }
+  if (jump) add(jump.session, jump.seq)
+  return earliest
+}
+
 export type Card = {
   turn: Turn
   parent?: TurnId
