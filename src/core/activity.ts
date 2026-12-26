@@ -49,7 +49,12 @@ export function subject(raw: string) {
   if (!data) return ''
   for (const key of ['file_path', 'path', 'url', 'query', 'pattern', 'description', 'name', 'command']) {
     const value = data[key]
-    if (typeof value === 'string') return value.slice(0, 140).replace(/\s+/g, ' ')
+    if (typeof value !== 'string') continue
+    if (key === 'file_path' || key === 'path') {
+      const parts = value.split(/[\\/]/).filter(Boolean)
+      return parts.slice(-2).join('/') || value
+    }
+    return value.slice(0, 140).replace(/\s+/g, ' ')
   }
   return ''
 }

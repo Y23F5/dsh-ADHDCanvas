@@ -1,14 +1,12 @@
-import { withQuote } from '../core/quote.ts'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconBranchOutlineRegular, IconCloseOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
-import { selectedModel } from '../dsh/models.ts'
 import type { Canvas, Note } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
-import { branch, cancel, prompt } from '../dsh/send.ts'
+import { cancel, submit } from '../dsh/send.ts'
 import type { Turn } from '../core/turn.ts'
 
 export type ComposerProps = {
@@ -62,13 +60,11 @@ export function Composer({ canvas, session, turn, leaf, running, sent, note, con
         await cancel(canvas.host, session)
         return
       }
-      const model = branching ? await selectedModel(canvas.host, session) : null
-      const target = branching && turn ? await branch(canvas, turn, quote) : session
-      const question = withQuote(draft.trim(), quote)
-      await prompt(canvas.host, target, question, model)
-      canvas.reviews.watch(target, turn?.number ?? 0, question)
+      const text = draft.trim()
+      const target = await submit(canvas, branching && turn
+        ? { kind: 'branch', turn, quote, text }
+        : { kind: 'continue', id: session, turn, text })
       if (quote) canvas.quote(key)
-      canvas.submitted.set(target, { after: turn?.number ?? 0, text: draft.trim() })
       change('')
       sent(target)
     } catch (e) {

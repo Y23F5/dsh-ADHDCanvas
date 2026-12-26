@@ -1,6 +1,6 @@
 import type { InboxState } from '@deepseek-ai/dsh-agent/types'
 import { applyModel, selectedModel, type ModelSelection } from './models.ts'
-import type { Anchor } from '../core/quote.ts'
+import { withQuote, type Anchor } from '../core/quote.ts'
 import type { Card } from '../core/graph.ts'
 import type { Turn } from '../core/turn.ts'
 import type { Canvas } from './board.ts'
@@ -31,14 +31,6 @@ export async function prompt(host: Host, id: SessionId, question: string, model?
   })
 }
 
-export async function branch(canvas: Canvas, from: Turn, quote?: Anchor) {
-  const { endSeq } = from
-  if (endSeq === undefined) throw Error('这轮对话尚未结束')
-  const id = await canvas.host.sessions.fork({ sessionId: from.session as SessionId, atSeq: endSeq })
-  canvas.remember({ root: canvas.rootOf(from.session), session: id, from: from.id, sourceSeq: from.startSeq, cut: endSeq, quote })
-  return id
-}
-
 export async function cancel(host: Host, id: SessionId) {
   return host.sessions.using(id, { source: 'adhdCanvas' }, async ref => {
     const result = await (await ref.ready).session.cancel()
@@ -46,18 +38,38 @@ export async function cancel(host: Host, id: SessionId) {
   })
 }
 
-export async function regenerate(canvas: Canvas, card: Card) {
-  const { turn, quote } = card
-  const source = turn.session as SessionId
-  if (!turn.question || turn.replayCut === undefined || turn.attachments) throw Error('这轮提问需要从原会话重新发送')
-  const model = await selectedModel(canvas.host, source)
-  const cut = turn.replayCut
-  const session = cut >= 0
-    ? await canvas.host.sessions.fork({ sessionId: source, atSeq: cut })
-    : await canvas.createInWorkspace(source)
-  await prompt(canvas.host, session, turn.question, model)
-  canvas.remember({ root: canvas.rootOf(source), session, from: turn.id, sourceSeq: turn.startSeq, cut, version: true, quote })
-  canvas.reviews.watch(session, turn.number - 1, turn.question)
-  canvas.submitted.set(session, { after: turn.number - 1, text: turn.question })
-  return session
+type Submission =
+  | { kind: 'continue'; id: SessionId; turn?: Turn; text: string }
+  | { kind: 'branch'; turn: Turn; text: string; quote?: Anchor }
+  | { kind: 'version'; turn: Turn; quote?: Anchor }
+
+export async function submit(canvas: Canvas, action: Submission) {
+  const version = action.kind === 'version'
+  const question = action.kind === 'continue' ? action.text
+    : action.kind === 'version' ? action.turn.question : withQuote(action.text, action.quote)
+  const after = (action.turn?.number ?? 0) - Number(version)
+  let target: SessionId
+  if (action.kind === 'continue') {
+    target = action.id
+    await prompt(canvas.host, target, question)
+  } else {
+    const { turn, quote } = action
+    if (version && (!question || turn.attachments)) throw Error('这轮提问需要从原会话重新发送')
+    const cut = version ? turn.replayCut : turn.endSeq
+    if (cut === undefined) throw Error('请等待这轮对话结束或载入更早记录')
+    const source = turn.session as SessionId
+    const model = await selectedModel(canvas.host, source)
+    target = cut >= 0
+      ? await canvas.host.sessions.fork({ sessionId: source, atSeq: cut, increaseTitle: true })
+      : await canvas.createInWorkspace(source)
+    await prompt(canvas.host, target, question, model)
+    canvas.remember({ root: canvas.rootOf(source), session: target, from: turn.id, sourceSeq: turn.startSeq, cut, version, quote })
+  }
+  canvas.submitted.set(target, { after, text: question })
+  canvas.reviews.watch(target, after, question)
+  return target
+}
+
+export function regenerate(canvas: Canvas, { turn, quote }: Card) {
+  return submit(canvas, { kind: 'version', turn, quote })
 }
