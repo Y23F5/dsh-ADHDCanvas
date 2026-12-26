@@ -3,11 +3,17 @@ import { createReviews } from './reviews.ts'
 import type { Link, Point } from '../core/graph.ts'
 import { createStorage } from './storage.ts'
 export type { Note } from './data.ts'
-import type { Anchor } from '../core/quote.ts'
+import { editMark, locator, type Anchor, type Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { Host, SessionId } from './contract.ts'
 
 export type OpenRequest = { session: SessionId; turn?: TurnId; draft?: string; seq?: number }
+export type MarkAction = {
+  turn: TurnId
+  anchor: Anchor
+  ask: (mark: Mark) => void
+  at?: { x: number; y: number }
+}
 export type BranchDraft = {
   id: string
   root: string
@@ -24,6 +30,7 @@ export function createCanvas(host: Host) {
   const storage = createStorage()
   const { links, marks } = storage
   const branches = createSnapshotStore<BranchDraft[]>([])
+  const markAction = createSnapshotStore<MarkAction | undefined>(undefined)
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
   const drafts = new Map<string, string>()
@@ -32,11 +39,10 @@ export function createCanvas(host: Host) {
     return (links.getSnapshot().find(link => link.session === id)?.root ?? id) as SessionId
   }
 
-  function toggleMark(id: TurnId, anchor: Anchor) {
+  function changeMark(id: TurnId, anchor: Anchor, change: Parameters<typeof editMark>[2]) {
     const map = marks.getSnapshot()
     const list = map[id] ?? []
-    const others = list.filter(m => m.offset !== anchor.offset || m.text !== anchor.text)
-    const next = { ...map, [id]: others.length === list.length ? list.concat(anchor) : others }
+    const next = { ...map, [id]: editMark(list, anchor, change) }
     if (!next[id]?.length) delete next[id]
     marks.set(next)
     storage.save({ kind: 'marks', id, value: next[id] ?? [] })
@@ -45,7 +51,7 @@ export function createCanvas(host: Host) {
   function branch(root: string, from: TurnId, quote?: Anchor, text?: string) {
     const id = 'draft-' + crypto.randomUUID()
     if (text) drafts.set(id, text)
-    branches.set([...branches.getSnapshot(), { id, root, from, quote }])
+    branches.set([...branches.getSnapshot(), { id, root, from, quote: quote && locator(quote) }])
     return id
   }
 
@@ -72,7 +78,7 @@ export function createCanvas(host: Host) {
     })
   }
 
-  return { host, storage, reviews: createReviews(host, storage), links, marks, toggleMark, requested, drafts,
+  return { host, storage, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, drafts,
     branches, branch, updateBranch, closeBranch, submitted, rootOf, remember, createInWorkspace }
 }
 

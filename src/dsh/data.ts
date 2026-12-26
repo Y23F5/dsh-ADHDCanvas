@@ -1,5 +1,5 @@
 import type { Link, Point, Sizes } from '../core/graph.ts'
-import type { Anchor } from '../core/quote.ts'
+import type { Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { SessionId } from './contract.ts'
 
@@ -22,7 +22,7 @@ export type RecordRef = { id: SessionId; cut: number; phase: Phase; sourceEnd: n
 export type Entry =
   | { kind: 'board'; id: string; value: Preferences }
   | { kind: 'link'; id: string; value: Link }
-  | { kind: 'marks'; id: string; value: Anchor[] }
+  | { kind: 'marks'; id: string; value: Mark[] }
   | { kind: 'review'; id: string; value: RecordRef }
   | { kind: 'audit'; id: 'auto'; value: boolean }
 export type Snapshot = { revision: string; entry: Entry }

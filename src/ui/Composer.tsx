@@ -5,7 +5,7 @@ import {
 import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
 import type { BranchDraft, Canvas, Note } from '../dsh/board.ts'
-import type { AskBranch } from './Answer.tsx'
+import { selectedPassage, type AskBranch } from './Answer.tsx'
 import type { SessionId } from '../dsh/contract.ts'
 import { correctionQuote } from '../core/quote.ts'
 import { evaluate } from '../core/review.ts'
@@ -107,7 +107,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
       </div>}
       {omit && review?.revised && <Button size="sm" onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
       <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
-        aria-label={branch ? '输入分支问题' : '输入问题'} placeholder={branching ? '从这里分支提问…' : turn ? '继续追问…' : '想探索什么？'}
+        aria-label={branch ? '输入分支问题' : '输入问题'} placeholder={branching ? '从这里分支提问…' : turn ? '继续对话…' : '想探索什么？'}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
             e.preventDefault()
@@ -117,8 +117,9 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
       <div className="ac-composer-bar">
         {turn && onAsk && !running && <Button size="sm" disabled={pending}
           title="在画布上新建分支"
-          onClick={() => { onAsk(turn.id, undefined, draft); change('') }}>
-          <IconBranchOutlineRegular />新分支
+          onMouseDown={e => e.preventDefault()}
+          onClick={e => { onAsk(turn.id, selectedPassage(e.currentTarget.closest('.ac-reader'), canvas, turn.id), draft); change('') }}>
+          <IconBranchOutlineRegular />分支提问
         </Button>}
         {branch && pending && !branch.error && <span className="ac-subtle" role="status">{branch.target ? '等待回答…' : '发送中…'}</span>}
         <ModelMenu host={canvas.host} session={session} report={setError} locked={pending || running} />

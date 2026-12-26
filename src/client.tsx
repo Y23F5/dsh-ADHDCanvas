@@ -6,6 +6,7 @@ import css from './ui/canvas.css'
 import { createCanvas } from './dsh/board.ts'
 import { registerChatActions } from './ui/ChatActions.tsx'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
+import { Annotations } from './ui/Annotations.tsx'
 
 export const name = 'adhdcanvas'
 export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession', 'modelDirectories', 'remote', 'remote.permissionPresets']
@@ -23,6 +24,9 @@ export function apply(ctx: Context) {
   }, 'Canvas styles')
 
   registerChatActions(ctx, canvas, panel)
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register(
+    { name: 'shell.overlay', id: name }, () => <Annotations canvas={canvas} />,
+  ))
   ctx.slots.inject('main', () => ctx.slots.register(
     { name: 'main', key: panel }, () => <CanvasPanel canvas={canvas} />,
   ))

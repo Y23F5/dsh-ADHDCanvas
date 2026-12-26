@@ -187,7 +187,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       store.set({ ...prefs, folded: prefs.folded.filter(k => !ancestors.has(k)) })
     read(true)
   }
-  function branch(id: TurnId, quote?: Anchor, text?: string) {
+  const branch = useCallback((id: TurnId, quote?: Anchor, text?: string) => {
     const turn = cards.get(id)?.turn
     if (!turn) return
     editNote(undefined)
@@ -196,7 +196,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     choose(id)
     read(false)
     locateDraft(canvas.branch(root, id, quote, text))
-  }
+  }, [canvas, cards, root])
   function sent(id: SessionId) {
     editNote(undefined)
     reveal(undefined)

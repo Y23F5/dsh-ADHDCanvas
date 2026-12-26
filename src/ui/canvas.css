@@ -110,6 +110,15 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-popup { position: absolute; display: flex; width: max-content; z-index: 4; transform: translateX(-50%); border-radius: 99px; background: var(--dsw-alias-button-floating-fill); box-shadow: var(--dsw-elevation-panel); overflow: hidden; }
 .ac-selection { padding: 6px 11px; white-space: nowrap; font: var(--dsw-font-xs-13); background: transparent; border: 0; color: var(--dsw-alias-label-primary); cursor: pointer; }
 .ac-selection:is(:hover,:focus-visible) { background: var(--dsw-alias-button-floating-hover); }
+.ac-mark-popup { position: fixed; z-index: 1100; max-width: min(320px, 95vw); background: var(--dsw-alias-button-floating-fill); box-shadow: var(--dsw-elevation-panel); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; }
+.ac-mark-body, .ac-mark-source { color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xs-13); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20vh; overflow: auto; }
+.ac-mark-body { padding: 10px 12px 6px; }
+.ac-mark-source { margin-bottom: 12px; border-left: 2px solid var(--dsw-alias-state-business-primary); padding-left: 10px; }
+.ac-mark-input { display: block; box-sizing: border-box; width: 100%; resize: vertical; min-height: 76px; font: inherit; padding: 10px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; }
+.ac-mark-input:focus { outline: 1px solid var(--dsw-alias-state-business-primary); }
+.ac-mark-entry { margin-top: 10px; }
+.ac-mark-entry .ac-mark-body { padding: 4px 10px; color: var(--ac-ink); }
+.ac-mark-entry .ac-selection { border-radius: 8px; color: var(--ac-secondary); }
 ::highlight(adhdcanvas) { background-color: #ffbf3038; text-decoration: underline #e39e26; }
 ::highlight(adhdcanvas-focus) { background-color: #589bff4d; text-decoration: underline #598fff; }
 .ac-marks { margin-top: 26px; padding-top: 10px; border-top: 1px solid var(--ac-line); }

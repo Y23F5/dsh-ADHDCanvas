@@ -11,11 +11,11 @@ import {
 import { NoteContext, Sticky, type NoteNode } from './Notes.tsx'
 import { draftSize, noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
 import { BranchEditor, type BranchNode } from './Branch.tsx'
-import { Answer, type AskBranch } from './Answer.tsx'
+import { Answer, selectedPassage, type AskBranch } from './Answer.tsx'
 import { ActivityLog, Interaction } from './ActivityLog.tsx'
 import type { BranchDraft, Canvas, Note } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
-import { separateQuestion } from '../core/quote.ts'
+import { separateQuestion, type Mark } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
 type NodeData = {
@@ -48,7 +48,7 @@ type MapProps = {
   fold: (id: TurnId) => void
   pin: (id: TurnId) => void
   pins: TurnId[]
-  markings: Record<TurnId, unknown[]>
+  markings: Record<TurnId, Mark[]>
   reviewed: Record<TurnId, { revised?: string }>
   tidy: () => void
   focus: boolean
@@ -82,11 +82,12 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
         {turn.error && <div role="alert">{turn.error}</div>}
       </div>
       <div className="ac-card-actions nodrag nopan" onClick={e => e.stopPropagation()}>
-        {turn.endSeq !== undefined && <Button size="sm" onClick={() => actions.branch(turn.id)}>
+        {turn.endSeq !== undefined && <Button size="sm" onMouseDown={e => e.preventDefault()}
+          onClick={e => actions.branch(turn.id, selectedPassage(e.currentTarget.closest('.ac-card'), actions.canvas, turn.id))}>
           <IconBranchOutlineRegular />分支提问
         </Button>}
         <Button size="sm" onClick={() => actions.select(turn.id)}>
-          阅读与追问 <IconRightUpOutlineRegular />
+          阅读 <IconRightUpOutlineRegular />
         </Button>
       </div>
       <NodeResizeControl position="bottom-right" minWidth={320} minHeight={270} maxWidth={980} maxHeight={1100}
@@ -150,7 +151,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
         const point = focus ? position : positions[turn.id] ?? position
         const selected = active === turn.id
         const data: NodeData = { turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
-          pinned: pins.includes(turn.id), marked: markings[turn.id]?.length ?? 0, reviewed: reviewed[turn.id]?.revised }
+          pinned: pins.includes(turn.id), marked: markings[turn.id]?.filter(m => m.underline !== false).length ?? 0, reviewed: reviewed[turn.id]?.revised }
         if (prev?.resizing) return prev
         if (prev && prev.width === size.width && prev.height === size.height && prev.selected === selected && (Object.keys(data) as (keyof NodeData)[]).every(k => prev.data[k] === data[k]) &&
           (prev.dragging || (prev.position.x === point.x && prev.position.y === point.y))) return prev

@@ -1,7 +1,7 @@
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { canvasPath, keyOf, type Change, type Entry, type Preferences, type RecordRef, type Snapshot } from './data.ts'
 import type { Link } from '../core/graph.ts'
-import type { Anchor } from '../core/quote.ts'
+import type { Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 
 type Status = { ready: boolean; error?: string; conflict?: boolean }
@@ -15,7 +15,7 @@ function request(init: RequestInit) {
 export function createStorage() {
   const status = createSnapshotStore<Status>({ ready: false })
   const links = createSnapshotStore<Link[]>([])
-  const marks = createSnapshotStore<Record<TurnId, Anchor[]>>({})
+  const marks = createSnapshotStore<Record<TurnId, Mark[]>>({})
   const records = createSnapshotStore<Record<TurnId, RecordRef>>({})
   const enabled = createSnapshotStore(false)
   const boards = new Map<string, SnapshotStore<Preferences>>()
@@ -33,7 +33,7 @@ export function createStorage() {
       if (!response.ok) throw Error('读取画布记录失败 · DSH ' + response.status)
       const items: Snapshot[] = await response.json()
       const lanes: Link[] = []
-      const highlights: Record<string, Anchor[]> = {}
+      const highlights: Record<string, Mark[]> = {}
       const reviews: Record<string, RecordRef> = {}
       for (const { revision, entry } of items) {
         revisions.set(keyOf(entry), revision)

@@ -7,7 +7,9 @@ import type { Canvas } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
 import { ownerOf } from '../core/graph.ts'
 import { turnId } from '../core/turn.ts'
-import { currentSelection, markText } from './ranges.ts'
+import { bindMarks, currentSelection } from './ranges.ts'
+import { locate, matchingMark, type Mark } from '../core/quote.ts'
+import { MarkActions } from './Annotations.tsx'
 
 function source(canvas: Canvas, session: SessionId, turn: number) {
   const map = canvas.host.uiConversation.binding(session).target('chat').getSnapshot()?.timeline.turns
@@ -20,6 +22,12 @@ function source(canvas: Canvas, session: SessionId, turn: number) {
     if (link.session === owner && seq <= link.cut) owner = ownerOf(link.from) as SessionId
   }
   return { session: owner, turn: turnId(owner, turn), seq }
+}
+
+function openBranch(canvas: Canvas, panel: MainPanelId, target: ReturnType<typeof source>, mark: Mark) {
+  const draft = canvas.branch(canvas.rootOf(target.session), target.turn, mark)
+  canvas.requested.set({ ...target, draft })
+  canvas.host.layout.selectPanel(panel)
 }
 
 function Selection({ canvas, session, panel, readText, clearSelection, dismiss }: SelectionActionOwnerProps & {
@@ -37,22 +45,15 @@ function Selection({ canvas, session, panel, readText, clearSelection, dismiss }
   if (!selected || !status.ready) return null
   const target = source(canvas, session, selected.turn)
   const { anchor } = selected
-  const marked = marks[target.turn]?.some(m => m.offset === anchor.offset && m.text === anchor.text)
-  const consume = (ask: boolean) => {
-    if (!readText()) { dismiss(); return }
+  const mark = matchingMark(marks[target.turn] ?? [], anchor, selected.root.textContent)
+  const consume = () => {
+    if (!readText()) { dismiss(); return false }
     clearSelection()
     dismiss()
-    if (!ask) return canvas.toggleMark(target.turn, anchor)
-    const draft = canvas.branch(canvas.rootOf(target.session), target.turn, anchor)
-    canvas.requested.set({ ...target, draft })
-    canvas.host.layout.selectPanel(panel)
+    return true
   }
-  return <>
-    <button type="button" className="ac-selection" onPointerDown={e => e.preventDefault()}
-      onClick={() => consume(false)}>{marked ? '取消划线' : '划线'}</button>
-    <button type="button" className="ac-selection" onPointerDown={e => e.preventDefault()}
-      onClick={() => consume(true)}>Canvas 追问</button>
-  </>
+  return <MarkActions canvas={canvas} anchor={anchor} turn={target.turn} mark={mark}
+    consume={consume} ask={m => openBranch(canvas, panel, target, m)} />
 }
 
 function AnswerAction({ canvas, session, panel }: { canvas: Canvas; session: SessionId; panel: MainPanelId }) {
@@ -71,9 +72,19 @@ function AnswerAction({ canvas, session, panel }: { canvas: Canvas; session: Ses
     if (!list?.length) return
     const flow = data.row.closest('[data-chat-flow]')
     const selector = '[data-chat-flow-kind="assistant-step"][data-chat-turn="' + data.n + '"] [data-text-interaction-source]'
-    const root = flow?.querySelectorAll<HTMLElement>(selector)
-    if (root?.length) return markText(root[root.length - 1]!, list)
-  }, [marks, canvas, session])
+    const roots = Array.from(flow?.querySelectorAll<HTMLElement>(selector) ?? []).reverse()
+    const groups = new Map<HTMLElement, Mark[]>()
+    for (const mark of list) {
+      const root = roots.find(r => matchingMark([mark], mark, r.textContent))
+        ?? roots.find(r => locate(r.textContent, mark) >= 0)
+      if (root) groups.set(root, [...(groups.get(root) ?? []), mark])
+    }
+    const cleanups = Array.from(groups, ([root, group]) => bindMarks(root, group, (anchor, e) => {
+      canvas.markAction.set({ turn: data.target.turn, anchor, at: { x: e.clientX, y: e.clientY },
+        ask: m => openBranch(canvas, panel, data.target, m) })
+    }))
+    return () => cleanups.forEach(clear => clear?.())
+  }, [marks, canvas, session, panel])
   return <span ref={seat} className="ac-answer-action">
     <Tooltip label="在画布中定位" side="top" portal>
       <Button size="sm" aria-label="在画布中定位" onClick={() => {

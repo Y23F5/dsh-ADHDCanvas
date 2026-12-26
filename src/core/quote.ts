@@ -5,6 +5,31 @@ export type Anchor = {
   suffix: string
 }
 
+export type Mark = Anchor & { note?: string; underline?: boolean }
+
+// Only the locator belongs to a fork. Notes are attached to a prompt separately.
+export function locator({ text, offset, prefix, suffix }: Anchor): Anchor {
+  return { text, offset, prefix, suffix }
+}
+
+export function sameAnchor(a: Anchor, b: Anchor) {
+  return a.offset === b.offset && a.text === b.text
+}
+
+export function matchingMark(marks: readonly Mark[], selection: Anchor, body: string) {
+  return marks.find(mark => mark.text === selection.text && locate(body, mark) === selection.offset)
+}
+
+export function editMark(list: Mark[], at: Anchor, change: { underline: boolean } | { note: string }) {
+  const current = list.find(m => sameAnchor(m, at))
+  const next: Mark = { ...(current ?? locator(at)), ...change }
+  if (!next.note?.trim()) delete next.note
+  else next.note = next.note.trim()
+  if (!next.note && next.underline === false) return list.filter(m => m !== current)
+  if (!current && !next.note && !('underline' in change)) return list
+  return current ? list.map(m => m === current ? next : m) : [...list, next]
+}
+
 export function anchorAt(body: string, start: number, end: number): Anchor | undefined {
   const selection = body.slice(start, end)
   const text = selection.trim()

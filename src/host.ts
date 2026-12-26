@@ -10,6 +10,7 @@ export const inject = ['connection', 'storageDomain']
 const id = z.string().min(1)
 const index = z.int().nonnegative()
 const anchor = z.strictObject({ text: id, offset: index, prefix: z.string(), suffix: z.string() })
+const mark = anchor.extend({ note: id.optional(), underline: z.boolean().optional() })
 const board = z.strictObject({
   notes: z.array(z.strictObject({ id, from: id.optional(), text: z.string() })).optional(),
   positions: z.record(id, z.strictObject({ x: z.number(), y: z.number() })),
@@ -27,7 +28,7 @@ const review = z.strictObject({
 const entry = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('board'), id, value: board }),
   z.strictObject({ kind: z.literal('link'), id, value: link }),
-  z.strictObject({ kind: z.literal('marks'), id, value: z.array(anchor) }),
+  z.strictObject({ kind: z.literal('marks'), id, value: z.array(mark) }),
   z.strictObject({ kind: z.literal('review'), id, value: review }),
   z.strictObject({ kind: z.literal('audit'), id: z.literal('auto'), value: z.boolean() }),
 ])

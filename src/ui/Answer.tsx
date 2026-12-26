@@ -1,14 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, IconCloseOutlineRegular, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Canvas } from '../dsh/board.ts'
 import type { Turn } from '../core/turn.ts'
-import type { Anchor } from '../core/quote.ts'
-import { markText, readSelection, reveal } from './ranges.ts'
+import { matchingMark, type Anchor, type Mark } from '../core/quote.ts'
+import { bindMarks, markText, readSelection, reveal } from './ranges.ts'
+import { MarkActions } from './Annotations.tsx'
 
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
-const empty: Anchor[] = []
+const empty: Mark[] = []
 
-export type AskBranch = (id: string, quote?: Anchor, text?: string) => void
+export type AskBranch = (id: string, quote?: Mark, text?: string) => void
+
+export function selectedPassage(container: Element | null, canvas: Canvas, id: string) {
+  const root = container?.querySelector<HTMLElement>('[data-ac-answer]')
+  const selected = root && readSelection(root)
+  if (!selected) return
+  window.getSelection()?.removeAllRanges()
+  return matchingMark(canvas.marks.getSnapshot()[id] ?? empty, selected.anchor, root.textContent) ?? selected.anchor
+}
 
 export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canvas; jump?: Anchor; onAsk: AskBranch }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -20,8 +29,11 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
   useLayoutEffect(() => {
     const root = ref.current
     if (!root || streaming) return
-    return markText(root, marks)
-  }, [marks, turn.answer, streaming])
+    return bindMarks(root, marks, (anchor, e) => {
+      point(undefined)
+      canvas.markAction.set({ turn: turn.id, anchor, ask: mark => onAsk(turn.id, mark), at: { x: e.clientX, y: e.clientY } })
+    })
+  }, [marks, turn.id, turn.answer, streaming, canvas, onAsk])
   useEffect(() => { point(jump) }, [jump])
   useLayoutEffect(() => {
     const root = ref.current
@@ -41,33 +53,35 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
       const y = (rect.top - box.top) / scale
       const top = rect.top - 45 * scale < (root!.closest('.ac-document')?.getBoundingClientRect().top ?? 0)
         ? (rect.bottom - box.top) / scale + 5 : y - 42
-      setPick({ anchor, top, left: Math.max(82, Math.min(box.width / scale - 82, (rect.left - box.left + rect.width / 2) / scale)) })
+      setPick({ anchor, top, left: Math.max(116, Math.min(box.width / scale - 116, (rect.left - box.left + rect.width / 2) / scale)) })
     }
     document.addEventListener('selectionchange', update)
     return () => document.removeEventListener('selectionchange', update)
   }, [streaming])
-  const marked = pick && marks.some(m => m.offset === pick.anchor.offset && m.text === pick.anchor.text)
-  function consume(ask: boolean) {
-    if (!pick) return
+  const marked = pick && matchingMark(marks, pick.anchor, ref.current?.textContent ?? '')
+  const count = marks.filter(m => m.underline !== false).length
+  const notes = marks.filter(m => m.note).length
+  function consume() {
     window.getSelection()?.removeAllRanges()
+    setPick(undefined)
     point(undefined)
-    if (ask) onAsk(turn.id, pick.anchor)
-    else canvas.toggleMark(turn.id, pick.anchor)
+    return true
   }
+  const actions = { canvas, turn: turn.id, ask: (mark: Mark) => onAsk(turn.id, mark), consume }
   return <>
     {missing && <p className="ac-subtle">原句已变化，可查看原回答。</p>}
     <div className="ac-answer">
-      <div ref={ref}><MarkdownText text={turn.answer} labels={labels} streaming={streaming} /></div>
+      <div ref={ref} data-ac-answer><MarkdownText text={turn.answer} labels={labels} streaming={streaming} /></div>
       {pick && <div className="ac-popup" style={{ left: pick.left, top: pick.top }} onPointerDown={e => e.preventDefault()}>
-        <button className="ac-selection" onClick={() => consume(false)}>{marked ? '取消划线' : '划线'}</button>
-        <button className="ac-selection" onClick={() => consume(true)}>分支提问</button>
+        <MarkActions {...actions} anchor={pick.anchor} mark={marked} />
       </div>}
     </div>
     {!!marks.length && <details className="ac-log ac-marks">
-      <summary>{marks.length} 处划线</summary>
-      {marks.map(m => <div key={m.offset + ':' + m.text} className="ac-quotation">
-        <button title="定位原文" onClick={() => point({ ...m })}>{m.text}</button>
-        <Button size="sm" onClick={() => { point(undefined); canvas.toggleMark(turn.id, m) }} aria-label="删除划线"><IconCloseOutlineRegular /></Button>
+      <summary>{[count && count + ' 处划线', notes && notes + ' 条备注'].filter(Boolean).join(' · ')}</summary>
+      {marks.map(m => <div key={m.offset + ':' + m.text} className="ac-mark-entry">
+        <div className="ac-quotation"><button title="定位原文" onClick={() => point({ ...m })}>{m.text}</button></div>
+        {m.note && <div className="ac-mark-body">{m.note}</div>}
+        <MarkActions {...actions} anchor={m} mark={m} />
       </div>)}
     </details>}
   </>
