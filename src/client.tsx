@@ -13,7 +13,7 @@ export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorks
 const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {
-  const canvas = createCanvas(ctx)
+  const canvas = createCanvas(ctx, panel)
   ctx.effect(canvas.storage.start, 'Canvas storage')
   ctx.effect(() => canvas.reviews.dispose, 'Canvas checks')
   ctx.effect(() => {
@@ -23,7 +23,7 @@ export function apply(ctx: Context) {
     return () => style.remove()
   }, 'Canvas styles')
 
-  registerChatActions(ctx, canvas, panel)
+  registerChatActions(ctx, canvas)
   ctx.slots.inject('shell.overlay', () => ctx.slots.register(
     { name: 'shell.overlay', id: name }, () => <Annotations canvas={canvas} />,
   ))
@@ -37,7 +37,7 @@ export function apply(ctx: Context) {
   ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register(
     { name: 'conversation.session.header.utilities', id: name, order: 15 },
     ({ sessionId }) => <Tooltip label="在 Canvas 中打开" portal side="bottom">
-      <Button size="sm" aria-label="打开会话画布" onClick={() => { canvas.requested.set({ session: sessionId }); ctx.layout.selectPanel(panel) }}>
+      <Button size="sm" aria-label="打开会话画布" onClick={() => canvas.open({ session: sessionId })}>
         <IconHubOutlineRegular size={16} />
       </Button>
     </Tooltip>,

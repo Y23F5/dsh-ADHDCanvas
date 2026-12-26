@@ -6,6 +6,26 @@ import type { Canvas, MarkAction } from '../dsh/board.ts'
 
 type Actions = MarkAction & { canvas: Canvas; mark?: Mark; consume: () => boolean }
 
+export function NewChat({ canvas, turn, note }: Pick<Actions, 'canvas' | 'turn'> & { note: string }) {
+  const [pending, setPending] = useState(false)
+  const [error, report] = useState('')
+  async function start() {
+    setPending(true)
+    report('')
+    try {
+      await canvas.startWithNote(turn, note)
+      canvas.markAction.set(undefined)
+    } catch (e) {
+      report(e instanceof Error ? e.message : String(e))
+    } finally { setPending(false) }
+  }
+  return <>
+    <button className="ac-selection" disabled={pending} type="button"
+      onClick={() => void start()}>{pending ? '创建中…' : '带入新对话'}</button>
+    {error && <div role="alert">{error}</div>}
+  </>
+}
+
 export function MarkActions({ canvas, turn, anchor, mark, ask, consume }: Actions) {
   const underlined = !!mark && mark.underline !== false
   const target = mark ?? anchor
@@ -43,7 +63,10 @@ function MarkPopover({ at, ...props }: Actions & { at: { x: number; y: number } 
     }
   }, [canvas])
   return createPortal(<div ref={ref} className="ac-mark-popup" role="group" aria-label="划线操作">
-    {props.mark?.note && <div className="ac-mark-body">{props.mark.note}</div>}
+    {props.mark?.note && <div className="ac-mark-preview">
+      <div className="ac-mark-body">{props.mark.note}</div>
+      <NewChat canvas={canvas} turn={props.turn} note={props.mark.note} />
+    </div>}
     <MarkActions {...props} />
   </div>, document.body)
 }

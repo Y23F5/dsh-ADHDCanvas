@@ -4,7 +4,7 @@ import type { Canvas, Draft } from '../dsh/board.ts'
 import type { Turn } from '../core/turn.ts'
 import { matchingMark, type Anchor, type Mark } from '../core/quote.ts'
 import { bindMarks, markText, readSelection, reveal } from './ranges.ts'
-import { MarkActions } from './Annotations.tsx'
+import { MarkActions, NewChat } from './Annotations.tsx'
 
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
 const empty: Mark[] = []
@@ -80,7 +80,10 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
       <summary>{[count && count + ' 处划线', notes && notes + ' 条备注'].filter(Boolean).join(' · ')}</summary>
       {marks.map(m => <div key={m.offset + ':' + m.text} className="ac-mark-entry">
         <div className="ac-quotation"><button title="定位原文" onClick={() => point({ ...m })}>{m.text}</button></div>
-        {m.note && <div className="ac-mark-body">{m.note}</div>}
+        {m.note && <div className="ac-mark-preview">
+          <div className="ac-mark-body">{m.note}</div>
+          <NewChat canvas={canvas} turn={turn.id} note={m.note} />
+        </div>}
         <MarkActions {...actions} anchor={m} mark={m} />
       </div>)}
     </details>}

@@ -122,7 +122,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
         </div>}
         {omit && review?.revised && <Button size="sm" disabled={pending} onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
       </div>
-      <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
+      <textarea ref={input} autoFocus={!turn && !!notes.length} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
         aria-label={branch ? '输入分支问题' : '输入问题'} placeholder={branching ? '从这里分支提问…' : turn ? '继续对话…' : '想探索什么？'}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {

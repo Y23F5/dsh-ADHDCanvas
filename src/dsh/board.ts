@@ -1,6 +1,7 @@
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { createReviews } from './reviews.ts'
-import type { Link, Point } from '../core/graph.ts'
+import { ownerOf, type Link, type Point } from '../core/graph.ts'
 import { createStorage } from './storage.ts'
 export type { Note } from './data.ts'
 import { editMark, locator, type Anchor, type Mark } from '../core/quote.ts'
@@ -27,7 +28,7 @@ export type BranchDraft = {
   omitCorrection?: boolean
 }
 
-export function createCanvas(host: Host) {
+export function createCanvas(host: Host, panel: MainPanelId) {
   const storage = createStorage()
   const { links, marks } = storage
   const branches = createSnapshotStore<BranchDraft[]>([])
@@ -35,6 +36,11 @@ export function createCanvas(host: Host) {
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
   const drafts = new Map<string, Draft>()
+
+  function open(request: OpenRequest) {
+    requested.set(request)
+    host.layout.selectPanel(panel)
+  }
 
   function rootOf(id: string): SessionId {
     return (links.getSnapshot().find(link => link.session === id)?.root ?? id) as SessionId
@@ -81,7 +87,13 @@ export function createCanvas(host: Host) {
     })
   }
 
-  return { host, storage, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, drafts,
+  async function startWithNote(turn: TurnId, note: string) {
+    const session = await createInWorkspace(rootOf(ownerOf(turn)))
+    drafts.set(session, { text: '', notes: [note] })
+    open({ session })
+  }
+
+  return { host, storage, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
     branches, branch, updateBranch, closeBranch, submitted, rootOf, remember, createInWorkspace }
 }
 

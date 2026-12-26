@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SelectionActionOwnerProps } from '@deepseek-ai/dsh-message-quotes/client'
-import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button, IconHubOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Canvas } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
@@ -25,14 +24,13 @@ function source(canvas: Canvas, session: SessionId, turn: number) {
   return { session: owner, turn: turnId(owner, turn), seq }
 }
 
-function openBranch(canvas: Canvas, panel: MainPanelId, target: ReturnType<typeof source>, mark: Mark) {
+function openBranch(canvas: Canvas, target: ReturnType<typeof source>, mark: Mark) {
   const draft = canvas.branch(canvas.rootOf(target.session), target.turn, mark)
-  canvas.requested.set({ ...target, draft })
-  canvas.host.layout.selectPanel(panel)
+  canvas.open({ ...target, draft })
 }
 
-function Selection({ canvas, session, panel, readText, clearSelection, dismiss }: SelectionActionOwnerProps & {
-  canvas: Canvas; session: SessionId; panel: MainPanelId
+function Selection({ canvas, session, readText, clearSelection, dismiss }: SelectionActionOwnerProps & {
+  canvas: Canvas; session: SessionId
 }) {
   const marks = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const status = useSyncExternalStore(canvas.storage.status.subscribe, canvas.storage.status.getSnapshot)
@@ -54,10 +52,10 @@ function Selection({ canvas, session, panel, readText, clearSelection, dismiss }
     return true
   }
   return <MarkActions canvas={canvas} anchor={anchor} turn={target.turn} mark={mark}
-    consume={consume} ask={m => openBranch(canvas, panel, target, m)} />
+    consume={consume} ask={m => openBranch(canvas, target, m)} />
 }
 
-function AnswerAction({ canvas, session, panel }: { canvas: Canvas; session: SessionId; panel: MainPanelId }) {
+function AnswerAction({ canvas, session }: { canvas: Canvas; session: SessionId }) {
   const seat = useRef<HTMLSpanElement>(null)
   const marks = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   function owner() {
@@ -82,21 +80,20 @@ function AnswerAction({ canvas, session, panel }: { canvas: Canvas; session: Ses
     }
     const cleanups = Array.from(groups, ([root, group]) => bindMarks(root, group, (anchor, e) => {
       canvas.markAction.set({ turn: data.target.turn, anchor, at: { x: e.clientX, y: e.clientY },
-        ask: m => openBranch(canvas, panel, data.target, m) })
+        ask: m => openBranch(canvas, data.target, m) })
     }))
     return () => cleanups.forEach(clear => clear?.())
-  }, [marks, canvas, session, panel])
+  }, [marks, canvas, session])
   return <span ref={seat} className="ac-answer-action">
     <Tooltip label="在画布中定位" side="top" portal>
-      <Button size="sm" aria-label="在画布中定位" onClick={() => {
-        canvas.requested.set(owner()?.target ?? { session })
-        canvas.host.layout.selectPanel(panel)
-      }}><IconHubOutlineRegular size={15} /></Button>
+      <Button size="sm" aria-label="在画布中定位" onClick={() => canvas.open(owner()?.target ?? { session })}>
+        <IconHubOutlineRegular size={15} />
+      </Button>
     </Tooltip>
   </span>
 }
 
-export function registerChatActions(ctx: Context, canvas: Canvas, panel: MainPanelId) {
+export function registerChatActions(ctx: Context, canvas: Canvas) {
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
     { name: 'conversation.input.left', id: 'adhdcanvas' },
     ({ inputActions }) => <NoteMenu canvas={canvas} onAdd={note =>
@@ -105,10 +102,10 @@ export function registerChatActions(ctx: Context, canvas: Canvas, panel: MainPan
   ctx.slots.inject('conversation.chat.selection-actions', () => ctx.slots.register(
     { name: 'conversation.chat.selection-actions', id: 'adhdcanvas' },
     ({ sessionId, readText, clearSelection, dismiss }) => <Selection canvas={canvas} session={sessionId}
-      panel={panel} readText={readText} clearSelection={clearSelection} dismiss={dismiss} />,
+      readText={readText} clearSelection={clearSelection} dismiss={dismiss} />,
   ))
   ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register(
     { name: 'conversation.chat.assistant-actions', id: 'adhdcanvas' },
-    ({ sessionId }) => <AnswerAction canvas={canvas} session={sessionId} panel={panel} />,
+    ({ sessionId }) => <AnswerAction canvas={canvas} session={sessionId} />,
   ))
 }

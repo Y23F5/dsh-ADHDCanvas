@@ -125,6 +125,10 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-mark-popup { position: fixed; z-index: 1100; max-width: min(320px, 95vw); background: var(--dsw-alias-button-floating-fill); box-shadow: var(--dsw-elevation-panel); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; }
 .ac-mark-body, .ac-mark-source { color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xs-13); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20vh; overflow: auto; }
 .ac-mark-body { padding: 10px 12px 6px; }
+.ac-mark-preview { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ac-mark-preview .ac-selection { flex: none; color: var(--dsw-alias-state-business-primary); }
+.ac-mark-popup .ac-mark-preview { border-bottom: 1px solid var(--dsw-alias-border-l2); }
+.ac-mark-preview [role=alert] { font-size: 12px; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 .ac-mark-source { margin-bottom: 12px; border-left: 2px solid var(--dsw-alias-state-business-primary); padding-left: 10px; }
 .ac-mark-input { display: block; box-sizing: border-box; width: 100%; resize: vertical; min-height: 76px; font: inherit; padding: 10px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; }
 .ac-mark-input:focus { outline: 1px solid var(--dsw-alias-state-business-primary); }
