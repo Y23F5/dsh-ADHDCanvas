@@ -1,13 +1,16 @@
+import { applyModel, type ModelSelection } from './models.ts'
 import type { Turn } from '../core/turn.ts'
 import type { Canvas } from './board.ts'
 import type { Host, SessionId } from './contract.ts'
 
-export async function prompt(host: Host, id: SessionId, question: string) {
+export async function prompt(host: Host, id: SessionId, question: string, model?: ModelSelection | null) {
   await host.sessions.using(id, { source: 'adhdCanvas' }, async ref => {
     const { session } = await ref.ready
     const state = session.getSnapshot()
     if (state.removed || state.openError) throw Error(state.openError?.message || '会话已移除')
     if (state.running) throw Error('当前会话正在回答，请等待完成或另开分支')
+    if (model) await applyModel(host, id, model)
+    else if (host.modelDirectories.directoryFor(id).store.getSnapshot().pending) throw Error('正在切换模型')
     const receipt = session.beginSubmission({ mode: 'queue', text: question, attachments: [] })
     try {
       const result = await session.prompt([{ type: 'text', text: question }], 'queue', undefined, receipt.requestId)

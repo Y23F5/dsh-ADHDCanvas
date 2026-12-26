@@ -96,7 +96,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       </div>}
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
-    {active && current && reading && <Reader turn={active} previous={path.at(-2)?.turn}
+    {active && current && reading && <Reader turn={active}
+      attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
       {current.children.length > 1 && <nav aria-label="后续分支" className="ac-trail">
         {current.children.map(id => <button key={id} title={cards.get(id)?.turn.question}
@@ -123,7 +124,10 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
     receive()
     return canvas.requested.subscribe(receive)
   }, [canvas])
-  const [starting] = useState(() => currentSession(list)?.id ?? list.ids[0])
+  const [starting, pin] = useState(() => currentSession(list)?.id ?? list.ids[0])
+  useEffect(() => {
+    if (!starting || !list.byId[starting]) pin(currentSession(list)?.id ?? list.ids[0])
+  }, [list, starting])
   const target = [request?.session, starting, list.ids[0]].find(id => id && list.byId[id])
   const root = target && (list.byId[canvas.rootOf(target)] ? canvas.rootOf(target) : target)
   const available = useMemo(() => new Set(list.ids), [list.ids])
@@ -153,7 +157,7 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
       </Tooltip>
     </header>
     {error && <div role="alert">{error}</div>}
-    {root ? <Board canvas={canvas} key={root} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
+    {root ? <Board canvas={canvas} key={root + ':' + (request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
       <div className="ac-empty"><IconHubOutlineRegular size={32} />
         <Button variant="primary" disabled={busy} onClick={() => void create()}>新建对话</Button>
       </div>}

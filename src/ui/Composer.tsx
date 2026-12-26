@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import {
   Button, IconBranchOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { ModelMenu } from './ModelMenu.tsx'
+import { selectedModel } from '../dsh/models.ts'
 import type { Canvas } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
 import { branch, cancel, prompt } from '../dsh/send.ts'
@@ -18,7 +20,7 @@ export type ComposerProps = {
 
 export function Composer({ canvas, session, turn, leaf, running, sent }: ComposerProps) {
   const key = turn?.id ?? session
-  const [draft, setDraft] = useState(canvas.drafts.get(key) ?? '')
+  const [draft, setDraft] = useState(canvas.drafts.get(key) ?? (turn?.state === 'error' && !turn.question ? canvas.submitted.get(session)?.text ?? '' : ''))
   const [fork, setFork] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -43,8 +45,10 @@ export function Composer({ canvas, session, turn, leaf, running, sent }: Compose
         await cancel(canvas.host, session)
         return
       }
+      const model = branching ? await selectedModel(canvas.host, session) : null
       const target = branching && turn ? await branch(canvas, turn) : session
-      await prompt(canvas.host, target, draft.trim())
+      await prompt(canvas.host, target, draft.trim(), model)
+      canvas.submitted.set(target, { after: turn?.number ?? 0, text: draft.trim() })
       change('')
       sent(target)
     } catch (e) {
@@ -72,6 +76,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent }: Compose
           onClick={() => { setFork(!fork); input.current?.focus() }}>
           <IconBranchOutlineRegular />{branching ? '新分支' : '分支'}
         </Button>}
+        <ModelMenu host={canvas.host} session={session} report={setError} locked={pending || running} />
         <Button className="ac-send" size="sm" variant="primary" aria-label={label} title={label}
           disabled={pending || (!stopping && !draft.trim())} onClick={() => void send()}>
           {stopping ? <IconStopFillRegular /> : <IconSendOutlineRegular />}

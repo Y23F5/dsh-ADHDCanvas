@@ -8,6 +8,7 @@ export type OpenRequest = { session: SessionId; turn?: TurnId }
 export function createCanvas(host: Host) {
   const links = createSnapshotStore<Link[]>([], { persist: { name: 'adhdcanvas.links' } })
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
+  const submitted = new Map<string, { text: string; after: number }>()
   const drafts = new Map<string, string>()
 
   function rootOf(id: string): SessionId {
@@ -25,7 +26,7 @@ export function createCanvas(host: Host) {
     })
   }
 
-  return { host, links, requested, drafts, rootOf, remember, createInWorkspace }
+  return { host, links, requested, drafts, submitted, rootOf, remember, createInWorkspace }
 }
 
 export type Canvas = ReturnType<typeof createCanvas>

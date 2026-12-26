@@ -3,7 +3,9 @@
   "displayName": "dsh-ADHDCanvas",
   "version": "0.1.0",
   "private": true,
-  "engines": { "dsh": ">=0.3.0-rc.5 <0.4.0" },
+  "engines": {
+    "dsh": ">=0.3.0-rc.5 <0.4.0"
+  },
   "description": "DeepSeek Harness 对话画布与分支阅读",
   "type": "module",
   "main": "./dist/host.js",
@@ -28,6 +30,7 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-api-workspace-controller",
         "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-model-selection",
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-workspace",
         "@deepseek-ai/dsh-client-ui-session",
@@ -40,17 +43,21 @@
   },
   "scripts": {
     "build": "tsc --noEmit && node scripts/build.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.5",
     "@deepseek-ai/dsh-api-session-controller": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-api-settings-controller": "0.3.0-rc.5",
     "@deepseek-ai/dsh-api-workspace-controller": "0.3.0-rc.5",
     "@deepseek-ai/dsh-brand": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-store": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-ui-chat": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-ui-conversation": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-ui-layout": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-model-selection": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.5",
     "@deepseek-ai/dsh-client-ui-session": "0.3.0-rc.5",

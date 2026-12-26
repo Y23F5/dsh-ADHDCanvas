@@ -1,3 +1,4 @@
+import type {} from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
@@ -14,7 +15,7 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap { adhdCanvas: unknown }
 }
 
-export type Host = Pick<Context, 'sessions' | 'workspaces' | 'uiSession' | 'uiConversation' | 'layout' | 'uiWorkspace'>
+export type Host = Pick<Context, 'modelDirectories' | 'sessions' | 'workspaces' | 'uiSession' | 'uiConversation' | 'layout' | 'uiWorkspace'>
 export type { SessionId }
 
 export function currentSession(list: SessionListState) {

@@ -4,8 +4,9 @@ import type { Turn } from '../core/turn.ts'
 
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
 
-export function Reader({ turn, previous, next, select, close, children }: {
+export function Reader({ turn, attempted, previous, next, select, close, children }: {
   turn: Turn
+  attempted?: string
   children: ReactNode
   previous?: Turn
   next?: Turn
@@ -21,7 +22,7 @@ export function Reader({ turn, previous, next, select, close, children }: {
       <Button size="sm" aria-label="收起阅读区" onClick={close}><IconCloseOutlineRegular /></Button>
     </div>
     <div className="ac-document" key={turn.id}>
-      {turn.question && <p className="ac-ask">{turn.question}</p>}
+      {(turn.question || attempted) && <p className="ac-ask">{turn.question || attempted}</p>}
       {turn.answer && <MarkdownText text={turn.answer} labels={labels} streaming={turn.state === 'running'} />}
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}

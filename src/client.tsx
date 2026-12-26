@@ -7,7 +7,7 @@ import { createCanvas } from './dsh/board.ts'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
 
 export const name = 'adhdcanvas'
-export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession']
+export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession', 'modelDirectories']
 const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {

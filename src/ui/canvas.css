@@ -76,7 +76,11 @@
 .ac-composer textarea::placeholder { color: var(--ac-weak); }
 .ac-composer-bar { display: flex; align-items: center; gap: 4px; }
 .ac-composer [aria-pressed="true"] { color: var(--ac-link); background: color-mix(in srgb, var(--ac-link) 8%, transparent); }
-.ac-composer .ac-send { margin-left: auto; border-radius: 50%; width: 30px; height: 30px; }
+.ac-composer .ac-send { margin-left: 0; border-radius: 50%; flex: none; width: 30px; height: 30px; }
 .ac-trail { display: flex; padding: 0 20px; gap: 6px; overflow: auto; flex: none; }
 .ac-trail button { padding: 5px 10px; border: 1px solid var(--ac-line); border-radius: 8px; background: transparent; color: var(--ac-secondary); font: inherit; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 0 auto; max-width: 65%; }
 .ac-trail button:hover { background: var(--ac-hover); }
+
+.ac-model-menu { margin-left: auto; min-width: 0; }
+.ac-model-menu button { max-width: 100%; }
+.ac-model-menu button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
