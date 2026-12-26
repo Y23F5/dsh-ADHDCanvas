@@ -71,12 +71,33 @@ export function correctionQuote(edits: readonly { before: string; after: string 
   return edits.map(edit => '> 上轮修订 · ' + flat(edit.before) + ' → ' + flat(edit.after)).join('\n')
 }
 
+const notePrefix = '备注 · '
+export function noteText(note: string) {
+  return notePrefix + note.replace(/\r\n?/g, '\n')
+}
+
+export function withNotes(text: string, notes: readonly string[]) {
+  return [...notes.map(note => '> ' + noteText(note).replace(/\n/g, '\n> ')), text].join('\n\n')
+}
+
 export function separateQuestion(question: string, anchor?: Anchor) {
-  const text = withoutQuote(question, anchor)
-  const end = text.indexOf('\n\n')
-  const prefix = text.slice(0, end)
-  if (end <= 0 || !prefix.split('\n').every(line => line.startsWith('> 上轮修订 · ') && line.includes(' → '))) {
-    return { text }
+  const result: { text: string; notes?: string[]; correction?: string } = { text: withoutQuote(question, anchor) }
+  while (result.text.startsWith('> ' + notePrefix)) {
+    const end = result.text.indexOf('\n\n')
+    if (end < 0) break
+    const lines = result.text.slice(0, end).split('\n')
+    if (!lines.every(line => line.startsWith('> '))) break
+    const note = lines.map(line => line.slice(2)).join('\n').slice(notePrefix.length)
+    if (!note.trim()) break
+    result.notes ??= []
+    result.notes.push(note)
+    result.text = result.text.slice(end + 2)
   }
-  return { text: text.slice(end + 2), correction: prefix }
+  const end = result.text.indexOf('\n\n')
+  const prefix = result.text.slice(0, end)
+  if (end > 0 && prefix.split('\n').every(line => line.startsWith('> 上轮修订 · ') && line.includes(' → '))) {
+    result.correction = prefix
+    result.text = result.text.slice(end + 2)
+  }
+  return result
 }

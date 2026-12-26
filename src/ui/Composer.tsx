@@ -4,10 +4,11 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Interaction } from './ActivityLog.tsx'
 import { ModelMenu } from './ModelMenu.tsx'
-import type { BranchDraft, Canvas, Note } from '../dsh/board.ts'
+import { NoteMenu } from './NoteMenu.tsx'
+import type { BranchDraft, Canvas, Draft, Note } from '../dsh/board.ts'
 import { selectedPassage, type AskBranch } from './Answer.tsx'
 import type { SessionId } from '../dsh/contract.ts'
-import { correctionQuote } from '../core/quote.ts'
+import { correctionQuote, withNotes, separateQuestion } from '../core/quote.ts'
 import { evaluate } from '../core/review.ts'
 import { cancel, submit } from '../dsh/send.ts'
 import type { Turn } from '../core/turn.ts'
@@ -28,7 +29,14 @@ export type ComposerProps = {
 export function Composer({ canvas, session, turn, leaf, running, sent, branch, onAsk, note, consumed }: ComposerProps) {
   const source = turn?.id ?? session
   const key = branch?.id ?? source
-  const [draft, setDraft] = useState(() => canvas.drafts.get(key) ?? (!branch && turn?.state === 'error' && !turn.question ? canvas.submitted.get(session)?.text ?? '' : ''))
+  const [content, setContent] = useState<Draft>(() => {
+    const saved = canvas.drafts.get(key)
+    if (saved) return saved
+    const failed = !branch && turn?.state === 'error' && !turn.question && canvas.submitted.get(session)
+    const { text, notes, correction } = separateQuestion(failed ? failed.text : '')
+    return { text: [correction, text].filter(Boolean).join('\n\n'), notes: notes ?? [] }
+  })
+  const { text: draft, notes } = content
   const [omit, setOmit] = useState(!!branch?.omitCorrection)
   function omitCorrection(value: boolean) {
     setOmit(value)
@@ -49,9 +57,10 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
   const branching = !!turn && (!!branch || !leaf)
   const stopping = running && !branching
 
-  function change(value: string) {
-    setDraft(value)
-    if (value) canvas.drafts.set(key, value)
+  function change(value: string, nextNotes = notes) {
+    const next = { text: value, notes: nextNotes }
+    setContent(next)
+    if (value || nextNotes.length) canvas.drafts.set(key, next)
     else canvas.drafts.delete(key)
   }
 
@@ -76,11 +85,11 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
         await cancel(canvas.host, session)
         return
       }
-      const text = [correction, draft.trim()].filter(Boolean).join('\n\n')
+      const text = withNotes([correction, draft.trim()].filter(Boolean).join('\n\n'), notes)
       const target = await submit(canvas, branching && turn
         ? { kind: 'branch', turn, quote, text }
         : { kind: 'continue', id: session, turn, text })
-      if (!branch) change('')
+      if (!branch) change('', [])
       sent(target)
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
@@ -96,16 +105,23 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
     {!branch && <Interaction host={canvas.host} id={session} />}
     {(error || branch?.error) && <div role="alert">{error || branch?.error}</div>}
     <div className="ac-composer">
-      {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
-        <Button size="sm" aria-label="移除引用" disabled={pending} onClick={() => canvas.updateBranch(key, { quote: undefined })}><IconCloseOutlineRegular /></Button>
-      </div>}
-      {correction && <div className="ac-correction">
-        <span>{correction.replace(/^> /gm, '').replaceAll('**', '')}</span>
-        <Button size="sm" title="本次提问移除修订" aria-label="移除修订" onClick={() => omitCorrection(true)}>
-          <IconCloseOutlineRegular />
-        </Button>
-      </div>}
-      {omit && review?.revised && <Button size="sm" onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
+      <div className="ac-attachments">
+        {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
+          <Button size="sm" aria-label="移除引用" disabled={pending} onClick={() => canvas.updateBranch(key, { quote: undefined })}><IconCloseOutlineRegular /></Button>
+        </div>}
+        {notes.map(text => <div className="ac-attached-note" key={text}>
+          <span>备注</span><span title={text}>{text}</span>
+          <Button size="sm" disabled={pending} aria-label="移除备注" title="从本次提问移除"
+            onClick={() => change(draft, notes.filter(n => n !== text))}><IconCloseOutlineRegular /></Button>
+        </div>)}
+        {correction && <div className="ac-correction">
+          <span>{correction.replace(/^> /gm, '').replaceAll('**', '')}</span>
+          <Button size="sm" disabled={pending} title="本次提问移除修订" aria-label="移除修订" onClick={() => omitCorrection(true)}>
+            <IconCloseOutlineRegular />
+          </Button>
+        </div>}
+        {omit && review?.revised && <Button size="sm" disabled={pending} onClick={() => omitCorrection(false)}>附上已核实的修订</Button>}
+      </div>
       <textarea ref={input} rows={2} disabled={pending} value={draft} onChange={e => change(e.target.value)}
         aria-label={branch ? '输入分支问题' : '输入问题'} placeholder={branching ? '从这里分支提问…' : turn ? '继续对话…' : '想探索什么？'}
         onKeyDown={e => {
@@ -118,9 +134,14 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
         {turn && onAsk && !running && <Button size="sm" disabled={pending}
           title="在画布上新建分支"
           onMouseDown={e => e.preventDefault()}
-          onClick={e => { onAsk(turn.id, selectedPassage(e.currentTarget.closest('.ac-reader'), canvas, turn.id), draft); change('') }}>
+          onClick={e => { onAsk(turn.id, selectedPassage(e.currentTarget.closest('.ac-reader'), canvas, turn.id), content); change('', []) }}>
           <IconBranchOutlineRegular />分支提问
         </Button>}
+        <NoteMenu canvas={canvas} disabled={pending} attached={notes} onAdd={text => {
+          if (!notes.includes(text)) change(draft, [...notes, text])
+          input.current?.focus({ preventScroll: true })
+          return true
+        }} />
         {branch && pending && !branch.error && <span className="ac-subtle" role="status">{branch.target ? '等待回答…' : '发送中…'}</span>}
         <ModelMenu host={canvas.host} session={session} report={setError} locked={pending || running} />
         <Button className="ac-send" size="sm" variant="primary" aria-label={label} title={label}

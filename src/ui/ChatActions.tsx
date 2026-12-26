@@ -8,8 +8,9 @@ import type { SessionId } from '../dsh/contract.ts'
 import { ownerOf } from '../core/graph.ts'
 import { turnId } from '../core/turn.ts'
 import { bindMarks, currentSelection } from './ranges.ts'
-import { locate, matchingMark, type Mark } from '../core/quote.ts'
+import { locate, matchingMark, noteText, type Mark } from '../core/quote.ts'
 import { MarkActions } from './Annotations.tsx'
+import { NoteMenu } from './NoteMenu.tsx'
 
 function source(canvas: Canvas, session: SessionId, turn: number) {
   const map = canvas.host.uiConversation.binding(session).target('chat').getSnapshot()?.timeline.turns
@@ -96,6 +97,11 @@ function AnswerAction({ canvas, session, panel }: { canvas: Canvas; session: Ses
 }
 
 export function registerChatActions(ctx: Context, canvas: Canvas, panel: MainPanelId) {
+  ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
+    { name: 'conversation.input.left', id: 'adhdcanvas' },
+    ({ inputActions }) => <NoteMenu canvas={canvas} onAdd={note =>
+      inputActions.insertQuote(noteText(note), { label: '备注', title: '画布备注', body: note })} />,
+  ))
   ctx.slots.inject('conversation.chat.selection-actions', () => ctx.slots.register(
     { name: 'conversation.chat.selection-actions', id: 'adhdcanvas' },
     ({ sessionId, readText, clearSelection, dismiss }) => <Selection canvas={canvas} session={sessionId}

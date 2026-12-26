@@ -80,7 +80,19 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-composer:focus-within { border-color: color-mix(in srgb, var(--ac-link) 55%, var(--ac-line)); }
 .ac-composer textarea { width: 100%; box-sizing: border-box; outline: none; border: 0; background: transparent; font: inherit; color: inherit; padding: 4px 6px; field-sizing: content; min-height: 50px; max-height: min(24vh, 220px); resize: none; }
 .ac-composer textarea::placeholder { color: var(--ac-weak); }
+.ac-attachments { display: grid; gap: 4px; max-height: min(20vh, 156px); overflow: auto; overscroll-behavior: contain; }
+.ac-attachments:empty { display: none; }
+.ac-branch .ac-attachments { max-height: 88px; }
+.ac-attached-note, .ac-sent-note { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ac-secondary); }
+.ac-attached-note { min-width: 0; background: var(--ac-hover); border-radius: 9px; padding: 2px 3px 2px 9px; }
+.ac-attached-note > span:first-child, .ac-sent-note > span { flex: none; color: var(--ac-link); font-size: 12px; }
+.ac-attached-note > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-sent-note { margin-bottom: 6px; justify-content: end; align-items: baseline; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-note-option { display: grid; text-align: left; width: min(280px, 60vw); gap: 2px; }
+.ac-note-option > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-note-option > small { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
 .ac-composer-bar { display: flex; align-items: center; gap: 4px; }
+.ac-composer-bar > button { flex-shrink: 0; }
 .ac-composer [aria-pressed="true"] { color: var(--ac-link); background: color-mix(in srgb, var(--ac-link) 8%, transparent); }
 .ac-composer .ac-send { margin-left: 0; border-radius: 50%; flex: none; width: 30px; height: 30px; }
 .ac-trail { display: flex; align-items: center; padding: 0 18px; gap: 6px; flex: none; }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Canvas } from '../dsh/board.ts'
+import type { Canvas, Draft } from '../dsh/board.ts'
 import type { Turn } from '../core/turn.ts'
 import { matchingMark, type Anchor, type Mark } from '../core/quote.ts'
 import { bindMarks, markText, readSelection, reveal } from './ranges.ts'
@@ -9,7 +9,7 @@ import { MarkActions } from './Annotations.tsx'
 export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
 const empty: Mark[] = []
 
-export type AskBranch = (id: string, quote?: Mark, text?: string) => void
+export type AskBranch = (id: string, quote?: Mark, draft?: Draft) => void
 
 export function selectedPassage(container: Element | null, canvas: Canvas, id: string) {
   const root = container?.querySelector<HTMLElement>('[data-ac-answer]')

@@ -8,6 +8,7 @@ import type { TurnId } from '../core/turn.ts'
 import type { Host, SessionId } from './contract.ts'
 
 export type OpenRequest = { session: SessionId; turn?: TurnId; draft?: string; seq?: number }
+export type Draft = { text: string; notes: string[] }
 export type MarkAction = {
   turn: TurnId
   anchor: Anchor
@@ -33,7 +34,7 @@ export function createCanvas(host: Host) {
   const markAction = createSnapshotStore<MarkAction | undefined>(undefined)
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
-  const drafts = new Map<string, string>()
+  const drafts = new Map<string, Draft>()
 
   function rootOf(id: string): SessionId {
     return (links.getSnapshot().find(link => link.session === id)?.root ?? id) as SessionId
@@ -48,9 +49,11 @@ export function createCanvas(host: Host) {
     storage.save({ kind: 'marks', id, value: next[id] ?? [] })
   }
 
-  function branch(root: string, from: TurnId, quote?: Anchor, text?: string) {
+  function branch(root: string, from: TurnId, quote?: Mark, draft?: Draft) {
     const id = 'draft-' + crypto.randomUUID()
-    if (text) drafts.set(id, text)
+    const notes = new Set(draft?.notes)
+    if (quote?.note) notes.add(quote.note)
+    drafts.set(id, { text: draft?.text ?? '', notes: [...notes] })
     branches.set([...branches.getSnapshot(), { id, root, from, quote: quote && locator(quote) }])
     return id
   }

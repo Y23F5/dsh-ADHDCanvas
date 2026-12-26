@@ -4,10 +4,10 @@ import {
   IconSearchOutlineRegular, IconListPenOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { currentSession, type SessionId } from '../dsh/contract.ts'
-import type { Canvas, OpenRequest, Note } from '../dsh/board.ts'
+import type { Canvas, Draft, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
 import { draftSize, expandedSize, layout, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
-import { type Anchor, separateQuestion } from '../core/quote.ts'
+import { type Anchor, type Mark, separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { SessionMenu } from './SessionMenu.tsx'
 import { useThreads } from './useThreads.ts'
@@ -187,7 +187,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       store.set({ ...prefs, folded: prefs.folded.filter(k => !ancestors.has(k)) })
     read(true)
   }
-  const branch = useCallback((id: TurnId, quote?: Anchor, text?: string) => {
+  const branch = useCallback((id: TurnId, quote?: Mark, draft?: Draft) => {
     const turn = cards.get(id)?.turn
     if (!turn) return
     editNote(undefined)
@@ -195,7 +195,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     focusOn(turn.session)
     choose(id)
     read(false)
-    locateDraft(canvas.branch(root, id, quote, text))
+    locateDraft(canvas.branch(root, id, quote, draft))
   }, [canvas, cards, root])
   function sent(id: SessionId) {
     editNote(undefined)
@@ -221,8 +221,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     store.set({ ...prefs, notes: [...(prefs.notes ?? []), note] })
   }
   function askNote(note: Note) {
-    if (note.from && cards.has(note.from)) return branch(note.from, undefined, note.text)
-    if (active) return branch(active.id, undefined, note.text)
+    const from = note.from && cards.has(note.from) ? note.from : active?.id
+    if (from) return branch(from, undefined, { text: note.text, notes: [] })
     editNote(undefined)
     compose({ ...note })
   }

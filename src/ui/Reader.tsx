@@ -33,6 +33,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
     <div className="ac-document" key={turn.id}>
       {quote && <button className="ac-source" title="返回原句" disabled={!previous}
         onClick={() => previous && select(previous.id, quote)}>↖ {quote.text}</button>}
+      {question.notes?.map((text, i) => <div key={i} className="ac-sent-note"><span>备注</span>{text}</div>)}
       {question.correction && <div className="ac-correction">{question.correction.replace(/^> /gm, '').replaceAll('**', '')}</div>}
       {question.text && <p className="ac-ask">{question.text}</p>}
       <ActivityLog steps={turn.activity} />

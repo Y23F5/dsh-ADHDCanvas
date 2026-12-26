@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { anchorAt, correctionQuote, editMark, locator, locate, matchingMark, separateQuestion, withQuote, withoutQuote } from '../src/core/quote.ts'
+import { anchorAt, correctionQuote, editMark, locator, locate, matchingMark, separateQuestion, withNotes, withQuote, withoutQuote } from '../src/core/quote.ts'
+
+test('notes stay separate from the question, excerpt and review, and can be omitted independently', () => {
+  const quote = anchorAt('原句', 0, 2)
+  const notes = ['对照上一帧\n\n关注遮挡', '第二条']
+  const text = '有什么区别？'
+  const correction = correctionQuote([{ before: '六', after: '七' }])
+  const prompt = withQuote(withNotes(correction + '\n\n' + text, notes), quote)
+  assert.deepEqual(separateQuestion(prompt, quote), { text, correction, notes })
+  assert.equal(withNotes(text, notes.slice(1)), '> 备注 · 第二条\n\n有什么区别？')
+  assert.equal(withNotes(text, []), text)
+  assert.deepEqual(separateQuestion(withNotes(text, notes)), { text, notes })
+})
 
 test('unmarking keeps a note, including when the source has shifted or repeats', () => {
   const text = '一帧。另一帧。'
