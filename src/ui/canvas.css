@@ -18,10 +18,11 @@
 .ac-panel :is(button,select):focus-visible { outline: 2px solid var(--ac-link); outline-offset: 2px; }
 .ac-heading, .ac-reader-head { flex: none; display: flex; align-items: center; gap: 8px; }
 .ac-heading {
-  min-height: 54px; padding: var(--dsh-frame-top-clearance, 0px) 18px 0 12px;
+  min-height: 54px; padding: 0 18px 0 12px;
   padding-right: max(18px, var(--dsh-frame-right-clearance, 0px));
   border-bottom: 1px solid var(--ac-line); -webkit-app-region: drag;
 }
+html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: var(--dsh-frame-top-clearance, 0px); }
 .ac-separator, .ac-map-controls i { width: 1px; height: 16px; background: var(--ac-line); margin: 0 5px; }
 .ac-heading strong { font-size: 15px; font-weight: 600; }
 .ac-session-menu { min-width: 0; max-width: min(50%, 460px); }
