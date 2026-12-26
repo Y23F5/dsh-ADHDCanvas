@@ -31,3 +31,21 @@ test('cut before inbox admission, including edited prompts', async () => {
   assert.equal(replayCut(entries.slice(4), 4), undefined)
   assert.equal(replayCut([{ event: { type: 'agent/inbox/spliced', seq: 0, data: { inserted: [{}] } } }], 1), -1)
 })
+
+test('a new turn keeps its own model and reuses completed cards while streaming', async () => {
+  const { projector } = await import('../src/dsh/project.ts')
+  const project = projector('s')
+  const turns = new Map([1, 2].map(n => [n, { turn: n, start: { seq: n * 10 },
+    end: n === 1 ? { seq: 19, data: { reason: { kind: 'completed' } } } : undefined }]))
+  const nodes = new Map([1, 2].map(n => [n, { kind: 'user', data: { content: [{ type: 'text', text: String(n) }] } }]))
+  const snapshot = { timeline: { turnOrder: [1, 2], turns }, locations: { getTurn: n => [n] }, nodes }
+  const entries = [{ event: { seq: 11, type: 'request/context', data: { model: 'A' } } }]
+  const first = project(snapshot, { entries })
+  assert.equal(first[0].model, 'A')
+  assert.equal(first[1].model, undefined)
+  entries.push({ event: { seq: 21, type: 'request/header', data: { header: { config: { model: 'B' } } } } })
+  nodes.set(2, { ...nodes.get(2) })
+  const second = project(snapshot, { entries })
+  assert.equal(second[1].model, 'B')
+  assert.equal(first[0], second[0])
+})

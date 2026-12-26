@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useCallback, useEffect, useMemo, useRef } from 'react'
+import { createContext, memo, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Background, Handle, NodeResizeControl, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow,
   useStore, type Edge, type Node, type NodeProps,
@@ -241,10 +241,16 @@ function Zoom() {
   return <>{useStore(s => Math.round(s.transform[2] * 100))}%</>
 }
 
+// Keep event handlers current without invalidating every visible card on each token.
 export function CanvasMap(props: MapProps) {
-  const { canvas, expand, fold, pin, select } = props
+  const { canvas, expand, pin, update } = props
+  const handlers = useRef(props)
+  useLayoutEffect(() => { handlers.current = props }, [props])
+  const select = useCallback((id: TurnId) => handlers.current.select(id), [])
+  const fold = useCallback((id: TurnId) => handlers.current.fold(id), [])
+  const ask = useCallback((note: Note) => handlers.current.ask(note), [])
   const actions = useMemo(() => ({ canvas, expand, fold, pin, select }), [canvas, expand, fold, pin, select])
-  const tools = useMemo(() => ({ update: props.update, ask: props.ask, select }), [props.update, props.ask, select])
+  const tools = useMemo(() => ({ update, ask, select }), [update, ask, select])
   return <Actions.Provider value={actions}><NoteContext.Provider value={tools}>
     <ReactFlowProvider><View {...props} /></ReactFlowProvider>
   </NoteContext.Provider></Actions.Provider>

@@ -36,16 +36,29 @@ function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]):
   }
 }
 
-// The host enqueues user input before turn/start. Fork before admission to avoid replaying it twice.
-export function replayCut(entries: SessionEventWindow['entries'], start: number) {
+function firstAt(entries: SessionEventWindow['entries'], start: number) {
   let lo = 0, hi = entries.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
     if (entries[mid]!.event.seq < start) lo = mid + 1
     else hi = mid
   }
+  return lo
+}
+
+function modelAt(entries: SessionEventWindow['entries'], start: number, end: number) {
+  for (let i = firstAt(entries, start); i < entries.length; i++) {
+    const { event } = entries[i]!
+    if (event.seq > end) break
+    if (event.type === 'request/context') return event.data.model
+    if (event.type === 'request/header') return event.data.header.config.model
+  }
+}
+
+// The host enqueues user input before turn/start. Fork before admission to avoid replaying it twice.
+export function replayCut(entries: SessionEventWindow['entries'], start: number) {
   let cut: number | undefined
-  for (let i = lo - 1; i >= 0; i--) {
+  for (let i = firstAt(entries, start) - 1; i >= 0; i--) {
     const { event } = entries[i]!
     if (event.type === 'turn/end' || event.type === 'session/end-seed') return cut ?? event.seq
     if (event.type === 'agent/inbox/spliced' && event.data.inserted.length) cut = event.seq - 1
@@ -58,25 +71,21 @@ export function projector(session: string) {
   const cache = new Map<number, { location: TurnLocation; rows: ChatNode[]; turn: Turn }>()
   return (chat: ChatSnapshot, events: SessionEventWindow, cut?: number): Turn[] => {
     const turns: Turn[] = []
-    let model: string | undefined
-    let cursor = 0
     for (const number of chat.timeline.turnOrder) {
       const location = chat.timeline.turns.get(number)
       if (!location || (cut !== undefined && (location.start?.seq ?? location.end?.seq ?? 0) <= cut)) continue
-      const end = location.end?.seq ?? Infinity
-      while (cursor < events.entries.length && events.entries[cursor]!.event.seq <= end) {
-        const { event } = events.entries[cursor++]!
-        if (event.type === 'request/context') model = event.data.model
-        if (event.type === 'request/header') model = event.data.header.config.model
-      }
       const keys = chat.locations.getTurn(number)
       let entry = cache.get(number)
-      if (!entry || entry.location !== location || entry.rows.length !== keys.length ||
+      const missingPrefix = entry?.turn.replayCut === undefined && events.change?.kind === 'prepend'
+      if (!entry || missingPrefix || entry.location.start !== location.start || entry.location.end !== location.end ||
+          entry.rows.length !== keys.length ||
           keys.some((key, i) => chat.nodes.get(key) !== entry!.rows[i])) {
         const rows = keys.map(k => chat.nodes.get(k) as ChatNode).filter(Boolean)
         entry = { location, rows, turn: projectTurn(session, location, rows) }
-        entry.turn.model ??= model
-        if (location.start) entry.turn.replayCut = replayCut(events.entries, location.start.seq)
+        if (location.start) {
+          entry.turn.model ??= modelAt(events.entries, location.start.seq, location.end?.seq ?? Infinity)
+          entry.turn.replayCut = replayCut(events.entries, location.start.seq)
+        }
         cache.set(number, entry)
       }
       const { turn } = entry
