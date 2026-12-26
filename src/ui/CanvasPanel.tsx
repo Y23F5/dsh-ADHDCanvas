@@ -216,7 +216,10 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
   const status = useSyncExternalStore(storage.status.subscribe, storage.status.getSnapshot)
   const list = useSyncExternalStore(host.sessions.list.subscribe, host.sessions.list.getSnapshot)
   const links = useSyncExternalStore(canvas.links.subscribe, canvas.links.getSnapshot)
-  const [request, open] = useState(() => canvas.requested.getSnapshot())
+  const [request, open] = useState<OpenRequest | undefined>(() => {
+    const session = currentSession(list)?.id
+    return canvas.requested.getSnapshot() ?? (session ? { session } : undefined)
+  })
   const [focus, setFocus] = useState<SessionId>()
   const [busy, creating] = useState(false)
   const [error, report] = useState('')
@@ -230,8 +233,12 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
   }, [canvas])
   const [starting, pin] = useState(() => currentSession(list)?.id ?? list.ids[0])
   useEffect(() => {
-    if (!starting || !list.byId[starting]) pin(currentSession(list)?.id ?? list.ids[0])
-  }, [list, starting])
+    if (!starting || !list.byId[starting]) {
+      const session = currentSession(list)?.id
+      pin(session ?? list.ids[0])
+      if (session && !request) open({ session })
+    }
+  }, [list, starting, request])
   const target = [request?.session, starting, list.ids[0]].find(id => id && list.byId[id])
   const root = target && (list.byId[canvas.rootOf(target)] ? canvas.rootOf(target) : target)
   const available = useMemo(() => new Set(list.ids), [list.ids])
