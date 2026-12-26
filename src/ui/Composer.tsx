@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconBranchOutlineRegular, IconCloseOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -53,6 +53,11 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
   const pending = busy || !!branch?.sending || !!branch?.target
   const lock = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
+  const attachments = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const area = attachments.current
+    if (area && notes.length) area.scrollTop = area.scrollHeight
+  }, [notes.length])
   const quote = branch?.quote
   const branching = !!turn && !leaf
   const stopping = running && !branching && !branch
@@ -105,7 +110,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
     {!branch && <Interaction host={canvas.host} id={session} />}
     {(error || branch?.error) && <div role="alert">{error || branch?.error}</div>}
     <div className="ac-composer">
-      <div className="ac-attachments">
+      <div className="ac-attachments" ref={attachments}>
         {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
           <Button size="sm" aria-label="移除引用" disabled={pending} onClick={() => canvas.updateBranch(key, { quote: undefined })}><IconCloseOutlineRegular /></Button>
         </div>}
@@ -138,7 +143,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
           onClick={e => { onAsk(turn.id, selectedPassage(e.currentTarget.closest('.ac-reader'), canvas, turn.id), content); change('', []) }}>
           <IconBranchOutlineRegular />分支提问
         </Button>}
-        <NoteMenu canvas={canvas} disabled={pending} attached={notes} onAdd={text => {
+        <NoteMenu canvas={canvas} session={session} quote={quote?.text} disabled={pending} attached={notes} onAdd={text => {
           if (!notes.includes(text)) change(draft, [...notes, text])
           input.current?.focus({ preventScroll: true })
           return true

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { annotationText, pendingAnnotations } from '../src/core/annotation.ts'
 import { anchorAt, correctionQuote, editMark, locator, locate, matchingMark, separateQuestion, withNotes, withQuote, withoutQuote } from '../src/core/quote.ts'
 
 test('notes stay separate from the question, excerpt and review, and can be omitted independently', () => {
@@ -26,6 +27,26 @@ test('unmarking keeps a note, including when the source has shifted or repeats',
   assert.equal(kept[0].note, '这里指上一帧')
   assert.deepEqual(editMark(kept, match, { note: '' }), [])
   assert.deepEqual(editMark([a], a, { underline: false }), [])
+})
+
+test('pending annotations use only the chosen session and retain the excerpt for unannotated file selections', () => {
+  const items = pendingAnnotations('a/b', key => {
+    assert.equal(key, 'dsh.annotation.pending.v1.a%2Fb')
+    return JSON.stringify([{ id: 'q1', text: '帧', note: '哪一帧？' },
+      { id: 'q2', sourcePath: 'demo.txt', text: 'x' }, null, { text: 'x' }])
+  })
+  assert.equal(annotationText(items[0], '帧'), '哪一帧？')
+  assert.equal(annotationText(items[1]), '[demo.txt]\n「x」')
+  assert.deepEqual(pendingAnnotations('other', () => 'malformed'), [])
+})
+
+test('read DSH numbered annotations separately from the actual user question', () => {
+  const question = '先讲第一条。\n\n请举例。'
+  const block = '我批注了以下 2 处内容：\n\n1. 历史\n   采样\n   批注：哪一帧？\n    再说说。\n\n2. 运动\n\n请用「Annotation 1」逐条回答。\n\n提问：\n'
+  assert.deepEqual(separateQuestion(block + question), { text: question, annotations: [
+    { text: '历史\n采样', note: '哪一帧？\n再说说。' }, { text: '运动', note: '' }] })
+  const plain = '我批注了以下内容\n\n1. 请看原文'
+  assert.deepEqual(separateQuestion(plain), { text: plain })
 })
 
 test('selection follows its surrounding sentence when a repeated phrase moves', () => {

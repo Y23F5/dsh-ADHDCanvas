@@ -5,6 +5,8 @@ import type { Turn } from '../core/turn.ts'
 import { ReviewedAnswer } from './Review.tsx'
 import type { AskBranch } from './Answer.tsx'
 import { type Anchor, separateQuestion } from '../core/quote.ts'
+import { annotationText } from '../core/annotation.ts'
+import { NewChat } from './Annotations.tsx'
 import type { Canvas } from '../dsh/board.ts'
 
 export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, next, select, onAsk, close, children }: {
@@ -34,6 +36,13 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
       {quote && <button className="ac-source" title="返回原句" disabled={!previous}
         onClick={() => previous && select(previous.id, quote)}>↖ {quote.text}</button>}
       {question.notes?.map((text, i) => <div key={i} className="ac-sent-note"><span>备注</span>{text}</div>)}
+      {question.annotations && <details className="ac-log ac-annotations">
+        <summary>{question.annotations.length} 条 DSH 批注</summary>
+        {question.annotations.map((item, i) => <div className="ac-mark-preview" key={i}>
+          <div className="ac-mark-body">#{i + 1} {annotationText(item)}</div>
+          <NewChat canvas={canvas} turn={turn.id} note={annotationText(item)} />
+        </div>)}
+      </details>}
       {question.correction && <div className="ac-correction">{question.correction.replace(/^> /gm, '').replaceAll('**', '')}</div>}
       {question.text && <p className="ac-ask">{question.text}</p>}
       <ActivityLog steps={turn.activity} />

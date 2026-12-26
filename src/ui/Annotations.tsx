@@ -26,7 +26,7 @@ export function NewChat({ canvas, turn, note }: Pick<Actions, 'canvas' | 'turn'>
   </>
 }
 
-export function MarkActions({ canvas, turn, anchor, mark, ask, consume }: Actions) {
+export function MarkActions({ canvas, turn, anchor, mark, ask, consume, noteLabel = '备注' }: Actions & { noteLabel?: string }) {
   const underlined = !!mark && mark.underline !== false
   const target = mark ?? anchor
   function action(label: string, run: () => void) {
@@ -35,7 +35,7 @@ export function MarkActions({ canvas, turn, anchor, mark, ask, consume }: Action
   }
   return <>
     {action(underlined ? '取消划线' : '划线', () => canvas.changeMark(turn, target, { underline: !underlined }))}
-    {action(mark?.note ? '编辑备注' : '备注', () => canvas.markAction.set({ turn, anchor: target, ask }))}
+    {action(mark?.note ? '编辑备注' : noteLabel, () => canvas.markAction.set({ turn, anchor: target, ask }))}
     {action('分支提问', () => ask(target))}
   </>
 }

@@ -1,3 +1,5 @@
+import { readAnnotationBlock, type Annotation } from './annotation.ts'
+
 export type Anchor = {
   text: string
   offset: number
@@ -81,7 +83,12 @@ export function withNotes(text: string, notes: readonly string[]) {
 }
 
 export function separateQuestion(question: string, anchor?: Anchor) {
-  const result: { text: string; notes?: string[]; correction?: string } = { text: withoutQuote(question, anchor) }
+  const result: { text: string; notes?: string[]; correction?: string; annotations?: Annotation[] } = { text: withoutQuote(question, anchor) }
+  const block = readAnnotationBlock(result.text)
+  if (block) {
+    result.annotations = block.annotations
+    result.text = block.question || '查看 ' + block.annotations.length + ' 条批注'
+  }
   while (result.text.startsWith('> ' + notePrefix)) {
     const end = result.text.indexOf('\n\n')
     if (end < 0) break

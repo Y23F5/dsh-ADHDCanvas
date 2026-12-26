@@ -52,6 +52,7 @@ function Selection({ canvas, session, readText, clearSelection, dismiss }: Selec
     return true
   }
   return <MarkActions canvas={canvas} anchor={anchor} turn={target.turn} mark={mark}
+    noteLabel={document.querySelector('[data-annotation-for-dsh]') ? '画布备注' : '备注'}
     consume={consume} ask={m => openBranch(canvas, target, m)} />
 }
 
