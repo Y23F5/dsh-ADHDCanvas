@@ -7,6 +7,19 @@ import { reviewPath } from '../src/dsh/data.ts'
 
 const primary = { provider: 'chat', model: 'primary' }
 
+function reviewScope() {
+  return { tools: {
+    getAll() { return ['read', 'web_fetch', 'grep', 'write', 'pwsh', 'run_code'].map(name => ({ name })) },
+    restrict({ deny }) { assert.deepEqual(deny, ['write', 'pwsh']) },
+    guard(check) {
+      assert.equal(check({ name: 'read' }), undefined)
+      assert.equal(check({ name: 'web_search' }), undefined)
+      assert.ok(check({ name: 'write' }))
+      assert.ok(check({ name: 'added_later' }))
+    },
+  } }
+}
+
 function harness(forkSession, services = {}) {
   let route
   const ctx = {
@@ -47,7 +60,7 @@ test('read-only is checked on the unpublished child, including hosts without a n
   let mode = 'read-only'
   const post = harness(async (id, plan) => {
     const { afterPresetMount } = await plan({ header: { id } })
-    await afterPresetMount({}, { session: child, model: { select(route) {
+    await afterPresetMount(reviewScope(), { session: child, model: { select(route) {
       assert.equal(route.model, primary.model)
     } } })
     return { sessionId: 'review' }
@@ -82,6 +95,7 @@ test('DSH resolves a live task preference for the review Agent without changing 
   const shared = { provider: 'other', model: 'shared' }
   const child = { session: {}, model: { select(value) { selections.push(value) } } }
   const services = {
+    tools: {},
     llm: { async prepareCall(route, signal, configure) {
       signal.throwIfAborted()
       const controls = configure({}, { reasoning: { efforts: [{ id: 'high' }] } })
@@ -89,7 +103,7 @@ test('DSH resolves a live task preference for the review Agent without changing 
     } },
     sessionController: { async forkSession(id, plan) {
       const { afterPresetMount } = await plan({ header: { id } })
-      await afterPresetMount({}, child)
+      await afterPresetMount(reviewScope(), child)
       return { sessionId: 'review' }
     } },
     permissionPresets: { names: ['read-only'], resolve: () => ({ sandbox: 'read-only' }), set() {} },
