@@ -14,6 +14,8 @@ import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
 import { ReviewSwitch } from './Review.tsx'
 import { Versions } from './Versions.tsx'
+import { Original } from './Original.tsx'
+import { articleFor } from '../core/reading.ts'
 import { Reader } from './Reader.tsx'
 import { Composer } from './Composer.tsx'
 
@@ -78,6 +80,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string>()
   const [composing, compose] = useState<Note>()
+  const [articleId, articleAt] = useState<string>()
   const [jump, reveal] = useState<Anchor>()
   const [reading, read] = useState(!!request?.turn && !request.draft)
   const [newDraft, locateDraft] = useState(request?.draft)
@@ -197,6 +200,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   function select(id: TurnId, anchor?: Anchor) {
     const turn = cards.get(id)?.turn
     if (!turn) return
+    articleAt(undefined)
     editNote(undefined)
     reveal(anchor && { ...anchor })
     focusOn(turn.session)
@@ -209,6 +213,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const branch = useCallback((id: TurnId, quote?: Mark, draft?: Draft) => {
     const turn = cards.get(id)?.turn
     if (!turn) return
+    articleAt(undefined)
     editNote(undefined)
     reveal(undefined)
     focusOn(turn.session)
@@ -263,6 +268,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     store.set({ ...prefs, notes: [...(prefs.notes ?? []), note] })
   }
   function askNote(note: Note) {
+    articleAt(undefined)
     if (note.quote && note.from) {
       if (!cards.has(note.from)) return
       const existing = branches.find(d => d.parked === note.id)
@@ -286,7 +292,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }
   const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
+  const article = articleId ? cards.get(articleId) : undefined
+  const openOriginal = () => current && articleAt(articleFor(cards, current).turn.id)
   return <div className="ac-body">
+    {article && <Original article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
+      revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} />}
     <div className="ac-map">
       {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
@@ -297,6 +307,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         moved={(id, point) => store.set({ ...prefs, positions: { ...prefs.positions, [id]: point } })} />}
       <div className="ac-tools">
         {!history.loading && <div className="ac-context">
+          {current && <Button size="sm" onClick={openOriginal}>按原文阅读</Button>}
           <Button size="sm" title="Ctrl 点击多个回答，沿首个节点继续" aria-pressed={!!active && picked.includes(active.id)}
             disabled={!active?.answer || active.state === 'running'} onClick={() => active && toggle(active.id)}>
             {picked.length ? '已选 ' + picked.length : '多选'}
@@ -335,7 +346,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         <div className="ac-error" role="alert">这轮对话尚未载入</div>}
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
-    {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
+    {active && current && reading && <Reader original={openOriginal} turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
       tools={<>{prefs.inputs?.[active.id]?.map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
         onClick={() => select(id)}>↖ 材料 {i+1} · {label(id).slice(0,22)}</Button>)}
         <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}

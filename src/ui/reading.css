@@ -1,0 +1,28 @@
+.ac-original { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; background:var(--ac-bg); }
+.ac-original-bar { display:flex; flex-wrap:wrap; gap:8px; padding:8px 14px; align-items:center; border-bottom:1px solid var(--ac-line); }
+.ac-original-bar strong { font-size:14px; }
+.ac-original > .ac-document { padding:0 clamp(16px,5cqw,74px) 80px; }
+.ac-paper { max-width:780px; margin:auto; }
+.ac-paper h2 { font-size:clamp(18px,2.6cqw,24px); line-height:1.45; margin:34px 0 24px; white-space:pre-wrap; }
+.ac-article { position:relative; display:flow-root; }
+::highlight(adhdcanvas-asked) { background-color:color-mix(in srgb, var(--dsw-alias-state-business-primary) 11%, transparent); }
+.ac-passage { padding:8px 0 12px; box-sizing:border-box; font-size:14px; }
+.ac-passage[data-inline] { position:absolute; left:0; right:0; }
+.ac-passage-box { background:color-mix(in srgb,var(--ac-link) 4%,var(--ac-bg)); border-left:2px solid color-mix(in srgb,var(--ac-link) 52%,transparent); border-radius:0 10px 10px 0; padding:8px 12px; }
+.ac-passage-heading { display:flex; gap:8px; align-items:center; color:var(--ac-secondary); font-size:12px; padding:2px 6px; }
+.ac-passage-heading button { border:0; color:inherit; padding:0; background:none; font:inherit; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.ac-passage-heading button:hover { color:var(--ac-link); }
+.ac-not-found { display:none; flex-shrink:0; }
+[data-missing] > .ac-passage-box > .ac-passage-heading > .ac-not-found { display:block; }
+.ac-thread-q { width:100%; font:inherit; color:var(--ac-ink); display:flex; gap:9px; align-items:baseline; padding:6px; text-align:left; background:transparent; border:none; border-radius:7px; }
+.ac-thread-q:hover { background:var(--ac-hover); }
+.ac-thread-q span { color:var(--ac-link); font-size:19px; line-height:1; transition:transform .14s; }
+.ac-thread-q[aria-expanded=true] span { transform:rotate(90deg); }
+.ac-thread-q b { font-weight:500; overflow-wrap:anywhere; }
+.ac-thread-q small { color:var(--ac-secondary); white-space:nowrap; }
+.ac-thread-q b + small { margin-left:auto; }
+.ac-thread-answer { padding:6px 6px 6px clamp(2px,1.6cqw,24px); }
+.ac-thread-answer .ac-thread-answer { padding-left:4px; }
+.ac-thread-answer .ac-passage-box { padding-inline:6px; }
+.ac-context { flex-wrap:wrap; }
+.ac-context button { white-space:nowrap; }

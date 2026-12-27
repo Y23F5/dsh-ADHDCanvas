@@ -13,7 +13,7 @@ export function readSelection(root: HTMLElement, selection = window.getSelection
 }
 
 // Native Highlights paint across Markdown elements without mutating the DSH renderer's DOM.
-function rangeIn(root: HTMLElement, anchor: Anchor) {
+export function rangeIn(root: HTMLElement, anchor: Anchor) {
   const offset = locate(root.textContent, anchor)
   if (offset < 0) return
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)

@@ -10,7 +10,8 @@ import { annotationText } from '../core/annotation.ts'
 import { NewChat } from './Annotations.tsx'
 import type { Canvas } from '../dsh/board.ts'
 
-export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, next, select, onAsk, close, children }: {
+export function Reader({ original, canvas, turn, quote, tools, jump, attempted, previous, next, select, onAsk, close, children }: {
+  original: () => void
   canvas: Canvas
   turn: Turn
   tools: ReactNode
@@ -32,6 +33,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
       <Button size="sm" aria-label="上一轮" disabled={!previous} onClick={() => previous && select(previous.id)}><IconChevronLeftOutlineRegular /></Button>
       <span>第 {turn.number} 轮</span>
       <Button size="sm" aria-label="下一轮" disabled={!next} onClick={() => next && select(next.id)}><IconChevronRightOutlineRegular /></Button>
+      <Button size="sm" onClick={original}>按原文阅读</Button>
       <span className="ac-model-name">{turn.model}</span>
       <Button size="sm" aria-label="收起阅读区" onClick={close}><IconCloseOutlineRegular /></Button>
     </div>

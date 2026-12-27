@@ -3,6 +3,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button, IconHubOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import base from '@xyflow/react/dist/base.css'
 import css from './ui/canvas.css'
+import reading from './ui/reading.css'
 import { createCanvas } from './dsh/board.ts'
 import { pluginAPI } from './dsh/integration.ts'
 import { registerChatActions } from './ui/ChatActions.tsx'
@@ -20,7 +21,7 @@ export function apply(ctx: Context) {
   ctx.effect(() => canvas.reviews.dispose, 'Canvas checks')
   ctx.effect(() => {
     const style = document.createElement('style')
-    style.textContent = '@scope (.ac-panel) {' + base + '}\n' + css
+    style.textContent = '@scope (.ac-panel) {' + base + '}\n' + css + '\n' + reading
     document.head.append(style)
     return () => style.remove()
   }, 'Canvas styles')
