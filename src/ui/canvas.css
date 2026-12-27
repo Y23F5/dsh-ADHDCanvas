@@ -218,3 +218,7 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-panel .ac-origin:hover { text-decoration:underline; }
 .ac-meta .ac-origin { white-space:nowrap; flex-shrink:0; }
 .ac-meta > span:first-child { white-space:nowrap; }
+.ac-origins details { flex-basis:100%; }
+.ac-origins pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.ac-popup { max-width:calc(100% - 4px); overflow-x:auto; }
+.ac-popup .ac-selection { padding-inline:7px; }

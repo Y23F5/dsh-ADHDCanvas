@@ -7,6 +7,7 @@ import { turnId } from '../core/turn.ts'
 
 export type Location = { session: string; turn: number; seq?: number }
 type Source = {
+  Selection?: ComponentType<{ session: string; turn: number; text: string; consume: () => boolean }>
   View: ComponentType<Location & { question: string; compact?: boolean }>
   fork: (at: Location, target: string) => void
 }
