@@ -1,3 +1,4 @@
+import type { Extract } from '../core/extracts.ts'
 import type { Link, Point, Sizes } from '../core/graph.ts'
 import type { Anchor, Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
@@ -6,6 +7,7 @@ import type { SessionId } from './contract.ts'
 export const canvasPath = '/api/adhdcanvas/state'
 export type Note = { id: string; from?: TurnId; quote?: Mark; text: string }
 export type Preferences = {
+  extracts?: Extract[]
   titles?: Record<TurnId,string>
   inputs?: Record<TurnId, TurnId[]>
   quotes?: Record<TurnId, Anchor>

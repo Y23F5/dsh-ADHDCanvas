@@ -15,6 +15,8 @@ import { CanvasMap } from './Map.tsx'
 import { ReviewSwitch } from './Review.tsx'
 import { Versions } from './Versions.tsx'
 import { location as rememberPlace, resume, type Place } from './return.ts'
+import { Carry, CarryContext, type Picked } from './Carry.tsx'
+import { detach, type Extract, type Destination } from '../core/extracts.ts'
 import { Original } from './Original.tsx'
 import { articleFor } from '../core/reading.ts'
 import { Reader } from './Reader.tsx'
@@ -22,6 +24,7 @@ import { Composer } from './Composer.tsx'
 
 const none: TurnId[] = []
 const emptyNotes: Note[] = []
+const emptyExtracts: Extract[] = []
 
 function Branches({ label, ids, select }: { label: (id: TurnId) => string; ids: TurnId[]; select: (id: TurnId) => void }) {
   const [open, toggle] = useState(false)
@@ -85,6 +88,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const camera = useRef<Place['camera']>(undefined)
   const [articleId, articleAt] = useState<string>()
   const [book, keep] = useState<string>()
+  const [pickedText, capture] = useState<Picked>()
+  const [articleJump, pointAt] = useState<Destination>()
+  const [showVersion, versionAt] = useState<Extract['version']>()
   const [restoring, restore] = useState<Place>()
   const [trail, stack] = useState<Place[]>(() => {
     const draft = canvas.branches.getSnapshot().find(d => d.id === request?.draft)
@@ -214,10 +220,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     stack(prev => prev.some(p => p.draft && !branches.some(d => d.id === p.draft))
       ? prev.filter(p => !p.draft || branches.some(d => d.id === p.draft)) : prev)
   },[branches])
-  function select(id: TurnId, anchor?: Anchor) {
+  function select(id: TurnId, anchor?: Anchor, version?:Extract['version']) {
     const turn = cards.get(id)?.turn
     if (!turn) return
     restore(undefined)
+    versionAt(version)
     articleAt(undefined)
     editNote(undefined)
     reveal(anchor && { ...anchor })
@@ -334,10 +341,33 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   const article = book ? cards.get(book) : undefined
-  const openBook = (id: string) => { keep(id); articleAt(id) }
-  const openOriginal = () => current && openBook(articleFor(cards, current).turn.id)
+  const openBook = (id: string) => { keep(id); articleAt(id); pointAt(undefined) }
+  const openOriginal = () => current && openBook(extracts.some(e=>e.targets.some(t=>t.turn===current.turn.id)) || parked.some(n=>n.from===current.turn.id)
+    ? current.turn.id : articleFor(cards, current).turn.id)
   const start = trail[0]
-  return <>
+  const extracts = prefs.extracts ?? emptyExtracts
+  function saveExtract(item:Extract) {
+    const p = store.getSnapshot()
+    const history = {...p.history}
+    for (const dest of [item.source,...item.targets,...item.evidence]) {
+      const turn = cards.get(dest.turn)?.turn
+      if (turn?.startSeq !== undefined) history[turn.session] = Math.min(history[turn.session] ?? Infinity, turn.startSeq)
+    }
+    store.set({...p,history,extracts:[...(p.extracts ?? []),item]})
+    capture(undefined)
+    stack([])
+    const target = item.targets[0]!
+    openBook(target.turn)
+    pointAt({...target,anchor:{...target.anchor}})
+  }
+  function removeExtract(id:string,dest:Destination) {
+    const p = store.getSnapshot()
+    store.set({...p, extracts:detach(p.extracts ?? [], id,dest)})
+  }
+  const carry = useMemo(() => ({capture, available:(id:string) => !!cards.get(id)?.parent}),[cards])
+  return <CarryContext.Provider value={carry}>
+    {pickedText && <Carry picked={pickedText} cards={cards} notes={parked} marks={markings} root={start?.turn}
+      captions={captions} save={saveExtract} close={()=>capture(undefined)} />}
     {start && !articleId && <nav className="ac-excursion">
       {trail.length > 1 && <Button size="sm" onClick={() => goBack(trail.length-1)}>‹ 返回上一层</Button>}
       <Button size="sm" disabled={!cards.has(start.turn)} onClick={() => goBack(0)}>
@@ -348,7 +378,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     </nav>}
     <div className="ac-body" ref={body}>
     {article && <div className="ac-book" aria-hidden={!articleId} inert={!articleId}>
-      <Original changeArticle={openBook} article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
+      <Original extracts={extracts} jump={articleJump} detach={removeExtract} changeArticle={openBook} article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
       revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} /></div>}
     <div className="ac-map">
       {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap camera={camera} restore={restoring} captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
@@ -399,7 +429,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         <div className="ac-error" role="alert">这轮对话尚未载入</div>}
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
-    {active && current && reading && <Reader original={openOriginal} turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
+    {active && current && reading && <Reader version={showVersion} original={openOriginal} turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
       tools={<>{prefs.inputs?.[active.id]?.map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
         onClick={() => select(id)}>↖ 材料 {i+1} · {label(id).slice(0,22)}</Button>)}
         <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}
@@ -409,7 +439,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       {composer}
     </Reader>}
     </div>
-  </>
+  </CarryContext.Provider>
 }
 
 export function CanvasPanel({ canvas }: { canvas: Canvas }) {

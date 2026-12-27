@@ -66,7 +66,8 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
     point(undefined)
     return true
   }
-  const actions = { canvas, turn: turn.id, ask: (mark: Mark) => onAsk(turn.id, mark), consume }
+  const version = canvas.reviews.state.getSnapshot()[turn.id]?.revised === turn.answer ? 'revised' as const : 'original' as const
+  const actions = { canvas, version, turn: turn.id, ask: (mark: Mark) => onAsk(turn.id, mark), consume }
   return <>
     {missing && <p className="ac-subtle">原句已变化，可查看原回答。</p>}
     <div className="ac-answer">

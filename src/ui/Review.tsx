@@ -24,11 +24,11 @@ const status = {
 }
 const verdict = { revised: '已复核修订', confirmed: '依据吻合', uncertain: '待确认 · 保留原文', candidate: '复核待完成' }
 
-export function ReviewedAnswer({ canvas, turn, jump, onAsk }: { canvas: Canvas; turn: Turn; jump?: Anchor; onAsk: AskBranch }) {
+export function ReviewedAnswer({ canvas, turn, jump, onAsk, version }: { version?: 'original' | 'revised'; canvas: Canvas; turn: Turn; jump?: Anchor; onAsk: AskBranch }) {
   const { reviews, host } = canvas
   const review = useSyncExternalStore(reviews.state.subscribe, reviews.state.getSnapshot)[turn.id]
   const ref = useSyncExternalStore(reviews.records.subscribe, reviews.records.getSnapshot)[turn.id]
-  const [original, showOriginal] = useState(() => !!jump && turn.answer.includes(jump.text))
+  const [original, showOriginal] = useState(() => version ? version === 'original' : !!jump && turn.answer.includes(jump.text))
   const result = useMemo(() => review?.report && evaluate(turn.answer, review.report, review.check), [turn.answer, review])
   const revised = review?.phase === 'done' && result?.status === 'revised'
   const display = revised && !original ? { ...turn, answer: result.text } : turn

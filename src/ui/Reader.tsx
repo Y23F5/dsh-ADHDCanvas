@@ -10,7 +10,8 @@ import { annotationText } from '../core/annotation.ts'
 import { NewChat } from './Annotations.tsx'
 import type { Canvas } from '../dsh/board.ts'
 
-export function Reader({ original, canvas, turn, quote, tools, jump, attempted, previous, next, select, onAsk, close, children }: {
+export function Reader({ version, original, canvas, turn, quote, tools, jump, attempted, previous, next, select, onAsk, close, children }: {
+  version?: 'original' | 'revised'
   original: () => void
   canvas: Canvas
   turn: Turn
@@ -55,7 +56,7 @@ export function Reader({ original, canvas, turn, quote, tools, jump, attempted, 
       {question.correction && <div className="ac-correction">{question.correction.replace(/^> /gm, '').replaceAll('**', '')}</div>}
       {question.text && <p className="ac-ask">{parts?.text ?? question.text}</p>}
       <ActivityLog steps={turn.activity} />
-      <ReviewedAnswer turn={turn} canvas={canvas} jump={jump} onAsk={onAsk} />
+      <ReviewedAnswer key={version ?? 'current'} version={version} turn={turn} canvas={canvas} jump={jump} onAsk={onAsk} />
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}
       {turn.state === 'stopped' && <span className="ac-subtle">已停止</span>}
       {turn.error && <div role="alert">{turn.error}</div>}

@@ -1,0 +1,124 @@
+import { createContext, useContext, useState } from 'react'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { callsOf, subject } from '../core/activity.ts'
+import { destinations, type Destination, type Extract } from '../core/extracts.ts'
+import { pathTo, type Card } from '../core/graph.ts'
+import { locator, type Anchor, type Mark } from '../core/quote.ts'
+import type { Note } from '../dsh/data.ts'
+
+export type Picked = Destination & { version: Extract['version'] }
+export const CarryContext = createContext<{
+  capture: (picked:Picked) => void
+  available: (id:string) => boolean
+} | undefined>(undefined)
+
+export function CarryAction({turn,anchor,version,consume}: {
+  turn:string;anchor:Anchor;version?:Picked['version'];consume:()=>boolean
+}) {
+  const context = useContext(CarryContext)
+  if (!context?.available(turn)) return null
+  return <button type="button" className="ac-selection" onPointerDown={e=>e.preventDefault()}
+    onClick={() => { if (consume()) context.capture({turn,anchor:locator(anchor),version:version ?? 'original'}) }}>
+    带回原文
+  </button>
+}
+
+type Options = {
+  picked: Picked
+  cards: Map<string,Card>
+  captions: Map<string,string>
+  notes: Note[]
+  marks: Record<string,Mark[]>
+  root?:string
+  close:()=>void
+  save:(item:Extract)=>void
+}
+function choices({cards,picked,notes,marks,root,captions}:Options) {
+  const path = pathTo(cards, picked.turn)
+  const start = path.findIndex(c => c.turn.id === root)
+  const turns = start >= 0 ? path.slice(start) : path
+  const targets = destinations(cards,picked.turn,notes,marks,root).map((dest,index) =>
+    ({dest,id:'q'+(index+1),number:cards.get(dest.turn)!.turn.number}))
+  const tools = turns.flatMap(({turn},i) => [...callsOf(turn.activity)].filter(call=>call.status==='done' && call.output?.trim())
+    .map((call,j)=>({call,turn,id:'r'+(i+1)+'t'+(j+1)})))
+  return {targets,tools,turns, question:captions.get(picked.turn) ?? ''}
+}
+
+export function Carry(props:Options) {
+  const {picked,close,save,cards} = props
+  const [{ targets,tools,question }] = useState(() => choices(props))
+  const [chosen, choose] = useState<string[]>(targets[0] ? [targets[0].id] : [])
+  const [checked, check] = useState<string[]>([])
+  const turn = cards.get(picked.turn)?.turn
+  const toggle = (list:string[],key:string) => list.includes(key) ? list.filter(k=>k!==key) : [...list,key]
+  function submit() {
+    const selected = targets.filter(t => chosen.includes(t.id)).map(t => t.dest)
+    if (!turn || !selected.length) return
+    save({
+      id:crypto.randomUUID(), question, source:{turn:picked.turn,anchor:picked.anchor}, version:picked.version,
+      model:turn.model, targets:selected, evidence:tools.filter(t=>checked.includes(t.id)).map(t => ({
+        turn:t.turn.id,call:t.call.id,name:t.call.name,
+      })),
+    })
+  }
+  return <Modal open title="带回原文" closeLabel="关闭" onClose={close} footer={<>
+    <Button onClick={close}>取消</Button>
+    <Button variant="primary" disabled={!turn || !chosen.length} onClick={submit}>
+      {chosen.length ? '带回 ' + chosen.length + ' 处' : '选择原句'}
+    </Button>
+  </>}>
+    <div className="ac-carry">
+      <blockquote>{picked.anchor.text}</blockquote>
+      <h4>放在哪些原句旁？</h4>
+      {!targets.length && <p>上文还没有选句。在来源回答划线后可以放回这里。</p>}
+      {targets.map(({id,dest,number}) => <label key={id}>
+        <input type="checkbox" checked={chosen.includes(id)} onChange={()=>choose(toggle(chosen,id))}/>
+        <span><small>第 {number} 轮</small>{dest.anchor.text}</span>
+      </label>)}
+      {!!tools.length && <details><summary>关联工具记录 · 已选 {checked.length} / {tools.length}</summary>
+        {tools.map(({id,call,turn}) => <section key={id}>
+          <label><input type="checkbox" checked={checked.includes(id)} onChange={()=>check(toggle(checked,id))}/>
+            <span><small>第 {turn.number} 轮</small>{call.name} · {subject(call.input)}</span>
+          </label>
+          <details><summary>查看返回</summary><pre>{call.output}</pre></details>
+        </section>)}
+      </details>}
+    </div>
+  </Modal>
+}
+
+export function Returned({item,cards,open,detach,revised}: {
+  item:Extract;cards:Map<string,Card>;open:(id:string,anchor?:Anchor,version?:Extract['version'])=>void
+  detach:()=>void;revised:Record<string,{revised?:string}>
+}) {
+  const [confirm,ask] = useState(false)
+  const source = cards.get(item.source.turn)
+  const original = item.version === 'original'
+  const current = source && (original ? source.turn.answer : revised[item.source.turn]?.revised)
+  return <div className="ac-returned">
+    <div className="ac-return-head">
+      <small>带回的解释</small>
+      <button className="ac-origin" disabled={!source} title={item.question}
+        onClick={()=>open(item.source.turn,item.source.anchor,item.version)}>
+        {source ? '第 ' + source.turn.number + ' 轮 ↗' : '来源暂不可用'}
+      </button>
+      <small>{original ? '原回答' : '核实修订版'} · {item.model}</small>
+    </div>
+    <p>{item.source.anchor.text}</p>
+    {source && !current && <small>当前版本暂不可用，显示带回时的摘录</small>}
+    <div className="ac-return-meta">
+      {item.evidence.map(ev=>{
+        const turn = cards.get(ev.turn)?.turn
+        const call = turn && [...callsOf(turn.activity)].find(c=>c.id===ev.call && c.name===ev.name)
+        return <details className="ac-log" key={ev.turn + ':' + ev.call}>
+          <summary>{ev.name} · {call ? subject(call.input) || '工具返回' : '记录暂不可用'}</summary>
+          {ev.excerpt && <blockquote>{ev.excerpt}</blockquote>}
+          {call && <pre>{call.output}</pre>}
+        </details>
+      })}
+      {confirm ? <><button className="ac-origin" onClick={detach}>确认移除</button>
+        <button className="ac-origin" onClick={()=>ask(false)}>保留</button></>
+        : <button className="ac-origin" onClick={()=>ask(true)}>移除此处</button>}
+    </div>
+  </div>
+}

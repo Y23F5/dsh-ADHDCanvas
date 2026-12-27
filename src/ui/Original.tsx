@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Returned } from './Carry.tsx'
+import type { Extract, Destination } from '../core/extracts.ts'
 import type { Card } from '../core/graph.ts'
 import { passages, type Passage } from '../core/reading.ts'
 import type { Anchor } from '../core/quote.ts'
@@ -15,7 +17,10 @@ type Props = {
   article: Card
   notes: Note[]
   ask: AskBranch
-  readNode: (id: string, anchor?: Anchor) => void
+  readNode: (id: string, anchor?: Anchor, version?:Extract['version']) => void
+  extracts: Extract[]
+  detach: (id:string,dest:Destination)=>void
+  jump?:Destination
   askNote: (note: Note) => void
   revised: Record<string, { revised?: string }>
   changeArticle: (id:string) => void
@@ -101,6 +106,8 @@ function Section({ page, group, card, jump }: { page: Props; group: Passage; car
           : <span>整轮追问</span>}
         <small className="ac-not-found">原句已变化</small>
       </div>
+      {group.extracts.map(item => <Returned key={item.id} item={item} cards={page.cards} revised={page.revised}
+        open={page.readNode} detach={() => page.detach(item.id,{turn:card.turn.id,anchor:group.anchor!})} />)}
       {group.children.map(id => <Question key={id} page={page} card={page.cards.get(id)!} />)}
       {group.waiting.map(note => <button key={note.id} className="ac-thread-q" onClick={() => page.askNote(note)}>
         <small>待问</small><b>{note.text || '从这句继续提问'}</b>
@@ -112,7 +119,7 @@ function Section({ page, group, card, jump }: { page: Props; group: Passage; car
 function Article({ page, card }: { page: Props; card: Card }) {
   const { turn } = card
   const host = useRef<HTMLDivElement>(null)
-  const groups = useMemo(() => passages(card,page.cards,page.notes),[card,page.cards,page.notes])
+  const groups = useMemo(() => passages(card,page.cards,page.notes,page.extracts),[card,page.cards,page.notes,page.extracts])
   const revised = page.revised[turn.id]?.revised
   const shown = revised ? { ...turn, answer: revised } : turn
   useMargins(host, groups, shown.answer)
@@ -130,14 +137,20 @@ export function Original(page: Props) {
   const [only, filter] = useState(false)
   const area = useRef<HTMLDivElement>(null)
   const [jump, go] = useState<Anchor>()
-  const groups = passages(article, cards, page.notes)
+  const groups = passages(article, cards, page.notes, page.extracts)
   const choices = [...cards.values()].filter(c => c === article || c.children.some(id => cards.get(id)?.quote)
-    || page.notes.some(n => n.from === c.turn.id))
+    || page.notes.some(n => n.from === c.turn.id) || page.extracts.some(e=>e.targets.some(t=>t.turn===c.turn.id)))
   useLayoutEffect(() => {
     const root = area.current?.querySelector<HTMLElement>('.ac-article > .ac-answer > [data-ac-answer]')
     if (!root || only || !jump || !reveal(root, jump)) return
     return markText(root,[jump],'adhdcanvas-focus')
   },[only, jump, article.turn.id])
+  useLayoutEffect(() => {
+    if (page.jump && page.jump.turn === article.turn.id) {
+      filter(false)
+      go(page.jump.anchor)
+    }
+  },[page.jump,article.turn.id])
   const find = (anchor: Anchor) => { filter(false); go({ ...anchor }) }
   return <section className="ac-original" aria-label="按原文阅读">
     <nav className="ac-original-bar">
