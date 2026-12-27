@@ -3,6 +3,7 @@ import { prepareSuggestion, type Suggestion } from '../core/suggest.ts'
 import { suggest } from '../dsh/suggest.ts'
 import { createContext, useEffect, useRef, useContext, useState } from 'react'
 import { EvidenceDetails, ToolResult } from './ToolResult.tsx'
+import { Excerpt } from './Excerpt.tsx'
 import { ReadingRow } from './ReadingRow.tsx'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { callsOf, subject } from '../core/activity.ts'
@@ -12,19 +13,19 @@ import { locator, type Anchor, type Mark } from '../core/quote.ts'
 import type { Note } from '../dsh/data.ts'
 import type { Review } from '../dsh/reviews.ts'
 
-export type Picked = Destination & { version: Extract['version'] }
+export type Picked = Destination & Pick<Extract,'version'|'markdown'>
 export const CarryContext = createContext<{
   capture: (picked:Picked) => void
   available: (id:string) => boolean
 } | undefined>(undefined)
 
-export function CarryAction({turn,anchor,version,consume}: {
-  turn:string;anchor:Anchor;version?:Picked['version'];consume:()=>boolean
+export function CarryAction({turn,anchor,version,consume,format}: {
+  turn:string;anchor:Anchor;version?:Picked['version'];consume:()=>boolean;format?:(anchor:Anchor)=>string|undefined
 }) {
   const context = useContext(CarryContext)
   if (!context?.available(turn)) return null
   return <button type="button" className="ac-selection" onPointerDown={e=>e.preventDefault()}
-    onClick={() => { if (consume()) context.capture({turn,anchor:locator(anchor),version:version ?? 'original'}) }}>
+    onClick={() => { if (consume()) context.capture({turn,anchor:locator(anchor),markdown:format?.(anchor),version:version ?? 'original'}) }}>
     带回原文
   </button>
 }
@@ -52,7 +53,7 @@ function choices({cards,picked,notes,marks,root,captions,reviews}:Options) {
   const review = picked.version === 'revised' ? reviews[picked.turn] : undefined
   const source = cards.get(picked.turn)?.turn
   const prepared = prepareSuggestion({
-    excerpt:picked.anchor.text,
+    excerpt:picked.markdown ?? picked.anchor.text,
     path:turns.map(({turn},i)=>({id:'r'+(i+1),question:captions.get(turn.id) ?? '',
       answer:turn.id === picked.turn && !review ? turn.answer : reviews[turn.id]?.revised ?? turn.answer})),
     targets:targets.map(({dest,id})=>({id,text:dest.anchor.text})),
@@ -101,7 +102,7 @@ export function Carry(props:Options) {
     const selected = targets.filter(t => chosen.includes(t.id)).map(t => t.dest)
     if (!turn || !selected.length) return
     save({
-      id:crypto.randomUUID(), question, source:{turn:picked.turn,anchor:picked.anchor}, version:picked.version,
+      id:crypto.randomUUID(), question, source:{turn:picked.turn,anchor:picked.anchor}, version:picked.version, markdown:picked.markdown,
       ...origin, targets:selected, evidence:tools.filter(t=>checked.includes(t.id)).flatMap(t => {
         const link = {turn:t.turn.id,call:t.call.id,name:t.call.name}
         const clips = advice?.evidence.filter(e=>e.id===t.id) ?? []
@@ -116,7 +117,7 @@ export function Carry(props:Options) {
     </Button>
   </>}>
     <div className="ac-carry">
-      <blockquote>{picked.anchor.text}</blockquote>
+      <div className="ac-carry-selection"><Excerpt markdown={picked.markdown} text={picked.anchor.text} /></div>
       {!!targets.length && <div className="ac-suggest">
         {!advice && <>
           <Button size="sm" disabled={!turn} onClick={busy ? stop : request}>{busy ? '停止查找' : '帮我找依据'}</Button>
@@ -173,7 +174,7 @@ export function Returned({item,cards,open,locate,detach,revised}: {
     hint={source ? '第 ' + source.turn.number + ' 轮' : '来源暂不可用'}
     locate={source ? () => locate(item.source.turn) : undefined}>
     <div className="ac-returned">
-      <p>{item.source.anchor.text}</p>
+      <Excerpt markdown={item.markdown} text={item.source.anchor.text} />
       {source && !current && <small>这里保留了带回时的摘录</small>}
       <div className="ac-return-meta">
         <button className="ac-origin" disabled={!current} title={item.question}

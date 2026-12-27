@@ -4,6 +4,7 @@ import { Button, IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-cl
 import type { Host, SessionId } from '../dsh/contract.ts'
 import type { Link } from '../core/graph.ts'
 
+const display = (title:string) => title.replace(/^#{1,6}\s+/, '')
 const timestamp = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function SessionMenu({ host, list, links, current, select }: {
@@ -25,7 +26,7 @@ export function SessionMenu({ host, list, links, current, select }: {
   }, [spaces])
   const nested = useMemo(() => new Set(links.filter(l => list.byId[l.root as SessionId]).map(l => l.session)), [links, list.byId])
   const archived = useMemo(() => new Set(spaces.archivedSessionIds), [spaces])
-  const title = list.byId[current]?.displayTitle ?? '选择会话'
+  const title = display(list.byId[current]?.displayTitle ?? '选择会话')
   const filter = query.trim().toLowerCase()
   const close = () => { toggle(false); search('') }
   const items = open ? list.ids.flatMap(id => {
@@ -35,7 +36,7 @@ export function SessionMenu({ host, list, links, current, select }: {
     if (filter && ![space, row.displayTitle, id].some(s => s?.toLowerCase().includes(filter))) return []
     const detail = timestamp.format(row.updatedAt)
     return [{ id, label: <span className="ac-session-label" title={row.displayTitle}>
-      <span>{row.displayTitle}</span><small>{space && <span>{space}</span>}{detail}</small>
+      <span>{display(row.displayTitle)}</span><small>{space && <span>{space}</span>}{detail}</small>
     </span> }]
   }) : []
   return <Menu portal compact side="bottom" align="start" className="ac-session-menu"

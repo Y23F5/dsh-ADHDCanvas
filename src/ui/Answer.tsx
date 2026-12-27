@@ -6,7 +6,8 @@ import { matchingMark, type Anchor, type Mark } from '../core/quote.ts'
 import { bindMarks, markText, readSelection, reveal } from './ranges.ts'
 import { MarkActions, NewChat } from './Annotations.tsx'
 
-export const labels = { code: { copyLabel: '复制', copiedLabel: '已复制' }, footnotes: '脚注' }
+import { excerptMarkdown, labels } from './Excerpt.tsx'
+
 const empty: Mark[] = []
 
 export type AskBranch = (id: string, quote?: Mark, draft?: Draft) => void
@@ -67,7 +68,7 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
     return true
   }
   const version = canvas.reviews.state.getSnapshot()[turn.id]?.revised === turn.answer ? 'revised' as const : 'original' as const
-  const actions = { canvas, version, turn: turn.id, ask: (mark: Mark) => onAsk(turn.id, mark), consume }
+  const actions = { canvas, version, format: (anchor:Anchor) => excerptMarkdown(ref.current,anchor), turn: turn.id, ask: (mark: Mark) => onAsk(turn.id, mark), consume }
   return <>
     {missing && <p className="ac-subtle">原句已变化，可查看原回答。</p>}
     <div className="ac-answer">

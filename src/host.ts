@@ -14,7 +14,7 @@ const anchor = z.strictObject({ text: id, offset: index, prefix: z.string(), suf
 const mark = anchor.extend({ note: id.optional(), underline: z.boolean().optional() })
 const destination = z.strictObject({ turn:id, anchor })
 const extract = z.strictObject({
-  id, source:destination, question:z.string(), model:z.string().optional(), version:z.enum(['original','revised']),
+  id, source:destination, markdown:z.string().optional(), question:z.string(), model:z.string().optional(), version:z.enum(['original','revised']),
   sourceEnd:index.optional(), reviewId:id.optional(),
   targets:z.array(destination).min(1),
   evidence:z.array(z.strictObject({ turn:id, call:id, name:id, excerpt:id.optional() })),

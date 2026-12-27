@@ -28,7 +28,7 @@ export function NewChat({ canvas, turn, note }: Pick<Actions, 'canvas' | 'turn'>
   </>
 }
 
-export function MarkActions({ canvas, turn, anchor, mark, ask, consume, version, noteLabel = '备注' }: Actions & { version?:Picked['version']; noteLabel?: string }) {
+export function MarkActions({ canvas, turn, anchor, mark, ask, consume, version, format, noteLabel = '备注' }: Actions & { version?:Picked['version']; format?:(anchor:Mark)=>string|undefined; noteLabel?: string }) {
   const source = canvas.sources.provider
   const Selection = useSyncExternalStore(source.subscribe, source.getSnapshot)?.Selection
   const underlined = !!mark && mark.underline !== false
@@ -42,7 +42,7 @@ export function MarkActions({ canvas, turn, anchor, mark, ask, consume, version,
     {action(mark?.note ? '编辑备注' : noteLabel, () => canvas.markAction.set({ turn, anchor: target, ask }))}
     {action('分支提问', () => ask(target))}
     {action('稍后研究', () => canvas.park(turn, target))}
-    <CarryAction turn={turn} anchor={target} consume={consume} version={version} />
+    <CarryAction turn={turn} anchor={target} consume={consume} version={version} format={format} />
     {Selection && <Selection session={ownerOf(turn)} turn={Number(turn.slice(turn.lastIndexOf(':') + 1))} text={target.text} consume={consume} />}
   </>
 }

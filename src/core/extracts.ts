@@ -6,6 +6,7 @@ export type Evidence = { turn: string; call: string; name: string; excerpt?: str
 export type Extract = {
   id: string
   source: Destination
+  markdown?: string
   question: string
   model?: string
   version: 'original' | 'revised'
