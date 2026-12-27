@@ -379,7 +379,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }
   const carry = useMemo(() => ({capture, available:(id:string) => !!cards.get(id)?.parent}),[cards])
   return <CarryContext.Provider value={carry}>
-    {pickedText && <Carry host={canvas.host} picked={pickedText} cards={cards} notes={parked} marks={markings} root={start?.turn}
+    {pickedText && <Carry reviews={reviews} host={canvas.host} picked={pickedText} cards={cards} notes={parked} marks={markings} root={start?.turn}
       captions={captions} save={saveExtract} close={()=>capture(undefined)} />}
     {start && !articleId && <nav className="ac-excursion">
       {trail.length > 1 && <Button size="sm" onClick={() => goBack(trail.length-1)}>‹ 返回上一层</Button>}

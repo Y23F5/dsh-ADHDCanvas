@@ -9,6 +9,7 @@ import { destinations, type Destination, type Extract } from '../core/extracts.t
 import { pathTo, type Card } from '../core/graph.ts'
 import { locator, type Anchor, type Mark } from '../core/quote.ts'
 import type { Note } from '../dsh/data.ts'
+import type { Review } from '../dsh/reviews.ts'
 
 export type Picked = Destination & { version: Extract['version'] }
 export const CarryContext = createContext<{
@@ -34,11 +35,12 @@ type Options = {
   captions: Map<string,string>
   notes: Note[]
   marks: Record<string,Mark[]>
+  reviews: Record<string, Review>
   root?:string
   close:()=>void
   save:(item:Extract)=>void
 }
-function choices({cards,picked,notes,marks,root,captions}:Options) {
+function choices({cards,picked,notes,marks,root,captions,reviews}:Options) {
   const path = pathTo(cards, picked.turn)
   const start = path.findIndex(c => c.turn.id === root)
   const turns = start >= 0 ? path.slice(start) : path
@@ -46,18 +48,22 @@ function choices({cards,picked,notes,marks,root,captions}:Options) {
     ({dest,id:'q'+(index+1),number:cards.get(dest.turn)!.turn.number}))
   const tools = turns.flatMap(({turn},i) => [...callsOf(turn.activity)].filter(call=>call.status==='done' && call.output?.trim())
     .map((call,j)=>({call,turn,id:'r'+(i+1)+'t'+(j+1)})))
+  const review = picked.version === 'revised' ? reviews[picked.turn] : undefined
+  const source = cards.get(picked.turn)?.turn
   const prepared = prepareSuggestion({
     excerpt:picked.anchor.text,
-    path:turns.map(({turn},i)=>({id:'r'+(i+1),question:captions.get(turn.id) ?? '',answer:turn.answer})),
+    path:turns.map(({turn},i)=>({id:'r'+(i+1),question:captions.get(turn.id) ?? '',
+      answer:turn.id === picked.turn && !review ? turn.answer : reviews[turn.id]?.revised ?? turn.answer})),
     targets:targets.map(({dest,id})=>({id,text:dest.anchor.text})),
     tools:tools.map(({id,call})=>({id,name:call.name,input:call.input,output:call.output!})),
   })
-  return {targets,tools,prepared,question:captions.get(picked.turn) ?? ''}
+  const origin = { sourceEnd:source?.endSeq, reviewId:review?.ref?.id, model:review?.report?.model || source?.model }
+  return {targets,tools,prepared,origin,question:captions.get(picked.turn) ?? ''}
 }
 
 export function Carry(props:Options) {
   const {picked,close,save,cards} = props
-  const [{ targets,tools,question,prepared }] = useState(() => choices(props))
+  const [{ targets,tools,question,prepared,origin }] = useState(() => choices(props))
   const [chosen, choose] = useState<string[]>(targets[0] ? [targets[0].id] : [])
   const [checked, check] = useState<string[]>([])
   const turn = cards.get(picked.turn)?.turn
@@ -95,7 +101,7 @@ export function Carry(props:Options) {
     if (!turn || !selected.length) return
     save({
       id:crypto.randomUUID(), question, source:{turn:picked.turn,anchor:picked.anchor}, version:picked.version,
-      model:turn.model, targets:selected, evidence:tools.filter(t=>checked.includes(t.id)).flatMap(t => {
+      ...origin, targets:selected, evidence:tools.filter(t=>checked.includes(t.id)).flatMap(t => {
         const link = {turn:t.turn.id,call:t.call.id,name:t.call.name}
         const clips = advice?.evidence.filter(e=>e.id===t.id) ?? []
         return applied && clips.length ? clips.map(e=>({...link,excerpt:e.excerpt})) : [link]
@@ -152,27 +158,30 @@ export function Carry(props:Options) {
 
 export function Returned({item,cards,open,locate,detach,revised}: {
   item:Extract;cards:Map<string,Card>;open:(id:string,anchor?:Anchor,version?:Extract['version'])=>void
-  locate:(id:string)=>void;detach:()=>void;revised:Record<string,{revised?:string}>
+  locate:(id:string)=>void;detach:()=>void;revised:Record<string, Review>
 }) {
   const [confirm,ask] = useState(false)
   const source = cards.get(item.source.turn)
   const original = item.version === 'original'
-  const current = source && (original ? source.turn.answer : revised[item.source.turn]?.revised)
-  const model = item.model || source?.turn.model
+  const review = revised[item.source.turn]
+  const changed = (item.sourceEnd !== undefined && item.sourceEnd !== source?.turn.endSeq) ||
+    (item.reviewId !== undefined && item.reviewId !== review?.ref?.id)
+  const current = !changed && source && (original ? source.turn.answer : review?.revised)
+  const model = item.model || (current && (original ? source?.turn.model : review?.report?.model))
   return <ReadingRow badge="带回" title={item.question || item.source.anchor.text}
     hint={source ? '第 ' + source.turn.number + ' 轮' : '来源暂不可用'}
     locate={source ? () => locate(item.source.turn) : undefined}>
     <div className="ac-returned">
       <div className="ac-return-head">
         <small>带回的解释</small>
-        <button className="ac-origin" disabled={!source} title={item.question}
+        <button className="ac-origin" disabled={!current} title={item.question}
           onClick={()=>open(item.source.turn,item.source.anchor,item.version)}>
-          {source ? '第 ' + source.turn.number + ' 轮 ↗' : '来源暂不可用'}
+          {current && source ? '第 ' + source.turn.number + ' 轮 ↗' : '来源版本暂不可用'}
         </button>
         <small>{original ? '原回答' : '核实修订版'}{model && ' · ' + model}</small>
       </div>
       <p>{item.source.anchor.text}</p>
-      {source && !current && <small>当前版本暂不可用，显示带回时的摘录</small>}
+      {source && !current && <small>这里保留了带回时的摘录</small>}
       <div className="ac-return-meta">
         {item.evidence.map(ev=>{
           const turn = cards.get(ev.turn)?.turn

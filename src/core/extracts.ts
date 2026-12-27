@@ -9,6 +9,8 @@ export type Extract = {
   question: string
   model?: string
   version: 'original' | 'revised'
+  sourceEnd?: number
+  reviewId?: string
   targets: Destination[]
   evidence: Evidence[]
 }

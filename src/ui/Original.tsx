@@ -5,6 +5,7 @@ import { Returned } from './Carry.tsx'
 import type { Extract, Destination } from '../core/extracts.ts'
 import type { Card } from '../core/graph.ts'
 import { passages, type Passage } from '../core/reading.ts'
+import type { Review } from '../dsh/reviews.ts'
 import type { Anchor } from '../core/quote.ts'
 import type { Canvas, Note } from '../dsh/board.ts'
 import { Answer, type AskBranch } from './Answer.tsx'
@@ -24,7 +25,7 @@ type Props = {
   detach: (id:string,dest:Destination)=>void
   jump?:Destination
   askNote: (note: Note) => void
-  revised: Record<string, { revised?: string }>
+  revised: Record<string, Review>
   changeArticle: (id:string) => void
   back: () => void
 }

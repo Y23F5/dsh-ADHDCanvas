@@ -16,8 +16,9 @@ function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]):
         attachments ||= row.data.content.some(part => part.type === 'file' || part.type === 'image')
         input.push(blockText(row.data.content))
         break
+      case 'turn-tail':
       case 'assistant-step': {
-        const message = row.data.finalNode
+        const message = row.kind === 'turn-tail' ? row.data.closing?.finalNode : row.data.finalNode
         model = message?.requestConfig?.model ?? message?.providerMetadata?.model ?? model
         break
       }
@@ -47,11 +48,16 @@ function firstAt(entries: SessionEventWindow['entries'], start: number) {
 }
 
 function modelAt(entries: SessionEventWindow['entries'], start: number, end: number) {
-  for (let i = firstAt(entries, start); i < entries.length; i++) {
+  // DSH emits a fresh header when the request configuration changes.
+  // An assistant message can therefore refer back to a header from a prior turn.
+  let answered = false
+  for (let i = firstAt(entries, end + 1) - 1; i >= 0; i--) {
     const { event } = entries[i]!
-    if (event.seq > end) break
-    if (event.type === 'request/context') return event.data.model
+    if (event.seq < start && !answered) break
     if (event.type === 'request/header') return event.data.header.config.model
+    if (event.seq >= start && event.type === 'request/context') return event.data.model
+    if (event.type === 'assistant/message') answered = true
+    if (event.type === 'model/selection') break
   }
 }
 
@@ -76,7 +82,7 @@ export function projector(session: string) {
       if (!location || (cut !== undefined && (location.start?.seq ?? location.end?.seq ?? 0) <= cut)) continue
       const keys = chat.locations.getTurn(number)
       let entry = cache.get(number)
-      const missingPrefix = entry?.turn.replayCut === undefined && events.change?.kind === 'prepend'
+      const missingPrefix = events.change?.kind === 'prepend' && (entry?.turn.replayCut === undefined || !entry.turn.model)
       if (!entry || missingPrefix || entry.location.start !== location.start || entry.location.end !== location.end ||
           entry.rows.length !== keys.length ||
           keys.some((key, i) => chat.nodes.get(key) !== entry!.rows[i])) {
