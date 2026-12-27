@@ -228,3 +228,6 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-card[data-rank] { outline:2px solid var(--ac-link); }
 .ac-card[data-rank]::before { content:attr(data-rank); position:absolute; left:-10px; top:-10px; background:var(--ac-link); color:white; border-radius:12px; min-width:22px; font:600 13px/22px system-ui; text-align:center; }
 .ac-panel .ac-merge-line path { stroke:var(--ac-link); stroke-width:2; }
+.ac-panel .ac-pending-quote { color:var(--ac-link); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; border:0; background:transparent; cursor:pointer; font-size:13px; }
+.ac-popup { left:50% !important; max-width:100%; flex-wrap:wrap; border-radius:14px; justify-content:center; }
+.ac-mark-popup { max-width:min(460px,95vw); }

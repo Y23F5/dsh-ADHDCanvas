@@ -40,6 +40,7 @@ export function MarkActions({ canvas, turn, anchor, mark, ask, consume, noteLabe
     {action(underlined ? '取消划线' : '划线', () => canvas.changeMark(turn, target, { underline: !underlined }))}
     {action(mark?.note ? '编辑备注' : noteLabel, () => canvas.markAction.set({ turn, anchor: target, ask }))}
     {action('分支提问', () => ask(target))}
+    {action('稍后研究', () => canvas.park(turn, target))}
     {Selection && <Selection session={ownerOf(turn)} turn={Number(turn.slice(turn.lastIndexOf(':') + 1))} text={target.text} consume={consume} />}
   </>
 }

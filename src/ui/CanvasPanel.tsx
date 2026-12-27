@@ -79,6 +79,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [pathFocus, setPathFocus] = useState(false)
   const [picked, pick] = useState<string[]>([])
   const toggle = useCallback((id: string) => pick(ids => ids.includes(id) ? ids.filter(k => k !== id) : [...ids,id]), [])
+  const [laterOpen, later] = useState(false)
+  const parked = prefs.notes?.filter(n => n.quote) ?? emptyNotes
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string>()
   const [composing, compose] = useState<Note>()
@@ -133,8 +135,10 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       if (!turn) continue
       const p = store.getSnapshot()
       const inputs = draft.materials?.map(m => m.id)
-      store.set({ ...p, inputs: inputs?.length ? { ...p.inputs, [turn.id]: inputs } : p.inputs, sizes: { ...p.sizes, [turn.id]: draftSize },
-        positions: draft.position ? { ...p.positions, [turn.id]: draft.position } : p.positions,
+      const positions = { ...p.positions }
+      if (draft.parked) delete positions[draft.parked]
+      store.set({ ...p, notes: draft.parked ? p.notes?.filter(n => n.id !== draft.parked) : p.notes, inputs: inputs?.length ? { ...p.inputs, [turn.id]: inputs } : p.inputs, sizes: { ...p.sizes, [turn.id]: draftSize },
+        positions: draft.position ? { ...positions, [turn.id]: draft.position } : positions,
         folded: p.folded?.filter(id => id !== draft.from) })
       canvas.closeBranch(draft.id)
       if (draft.from === active?.id && !reading) {
@@ -181,7 +185,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     const turn = cards.get(id)?.turn
     if (!turn) return
     editNote(undefined)
-    reveal(anchor)
+    reveal(anchor && { ...anchor })
     focusOn(turn.session)
     choose(turn.id)
     const ancestors = new Set(pathTo(cards, id).slice(0, -1).map(c => c.turn.id))
@@ -246,6 +250,22 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     store.set({ ...prefs, notes: [...(prefs.notes ?? []), note] })
   }
   function askNote(note: Note) {
+    if (note.quote && note.from) {
+      if (!cards.has(note.from)) return
+      const existing = branches.find(d => d.parked === note.id)
+      const id = existing?.id ?? canvas.branch(root, note.from, note.quote, { text: note.text, notes:[] })
+      if (!existing) canvas.updateBranch(id, { parked: note.id })
+      const parents = new Set(pathTo(cards,note.from).map(c => c.turn.id))
+      const p = store.getSnapshot()
+      if (p.folded?.some(k => parents.has(k))) store.set({ ...p, folded:p.folded.filter(k => !parents.has(k)) })
+      focusOn(ownerOf(note.from))
+      choose(note.from)
+      editNote(undefined)
+      read(false)
+      setPathFocus(false)
+      locateDraft(id)
+      return
+    }
     const from = note.from && cards.has(note.from) ? note.from : active?.id
     if (from) return branch(from, undefined, { text: note.text, notes: [] })
     editNote(undefined)
@@ -255,7 +275,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
-      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes ?? emptyNotes}
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
@@ -278,6 +298,10 @@ function Board({ canvas, root, links, request, running, onFocus }: {
           {path.length > 1 && <Button size="sm" title={path[0]?.turn.question} onClick={() => select(path[0]!.turn.id)}>
             <IconBranchOutlineRegular />回到起点
           </Button>}
+          {!!parked.length && <Menu portal open={laterOpen} onClose={() => later(false)}
+            anchor={<Button size="sm" onClick={() => later(!laterOpen)}>待问 {parked.length}</Button>}
+            items={parked.map(n => ({ id:n.id, label:preview(n.text || n.quote!.text).slice(0,48),disabled:!n.from || !cards.has(n.from) }))}
+            onSelect={id => { later(false); const n = parked.find(n => n.id === id); if (n) askNote(n) }} />}
           {!!pins.length && <Menu portal open={pinsOpen} onClose={() => openPins(false)}
             anchor={<Button size="sm" aria-label="固定节点列表" onClick={() => openPins(!pinsOpen)}>
               <IconPinOutlineRegular />{pins.length}

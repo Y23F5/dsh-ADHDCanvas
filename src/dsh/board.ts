@@ -5,6 +5,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { createReviews } from './reviews.ts'
 import { ownerOf, type Link, type Point } from '../core/graph.ts'
 import { createStorage } from './storage.ts'
+import type { Note } from './data.ts'
 export type { Note } from './data.ts'
 import { editMark, locator, type Anchor, type Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
@@ -27,6 +28,7 @@ export type BranchDraft = {
   target?: SessionId
   sending?: boolean
   error?: string
+  parked?: string
   materials?: Material[]
   omitCorrection?: boolean
 }
@@ -68,6 +70,16 @@ export function createCanvas(host: Host, panel: MainPanelId) {
     return id
   }
 
+  function park(turn: TurnId, quote: Mark) {
+    const session = ownerOf(turn) as SessionId
+    const store = storage.board(rootOf(session))
+    const p = store.getSnapshot()
+    const note: Note = { id:'note-' + crypto.randomUUID(), from:turn, quote, text:quote.note ?? '' }
+    const seq = host.sessions.binding(session) && host.uiConversation.binding(session).target('chat').getSnapshot()?.timeline.turns.get(Number(turn.slice(turn.lastIndexOf(':')+1)))?.start?.seq
+    const history = seq === undefined ? p.history : { ...p.history, [session]:Math.min(seq,p.history?.[session] ?? Infinity) }
+    store.set({ ...p, history, notes:[...(p.notes ?? []),note] })
+  }
+
   function updateBranch(id: string, patch: Partial<Omit<BranchDraft, 'id' | 'root' | 'from'>>) {
     branches.set(branches.getSnapshot().map(d => d.id === id ? { ...d, ...patch } : d))
   }
@@ -97,7 +109,7 @@ export function createCanvas(host: Host, panel: MainPanelId) {
     open({ session })
   }
 
-  return { host, storage, sources: createSources(), reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
+  return { host, storage, sources: createSources(), park, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
     branches, branch, updateBranch, closeBranch, submitted, sending, rootOf, remember, createInWorkspace }
 }
 

@@ -59,7 +59,7 @@ type MapProps = {
   focus: boolean
   toggleFocus: () => void
   active?: TurnId
-  select: (id: TurnId) => void
+  select: (id: TurnId, anchor?: Mark) => void
   positions: Record<TurnId, Point>
   moved: (id: TurnId, point: Point) => void
 }
@@ -318,7 +318,7 @@ export function CanvasMap(props: MapProps) {
   const { canvas, expand, pin, update } = props
   const handlers = useRef(props)
   useLayoutEffect(() => { handlers.current = props }, [props])
-  const select = useCallback((id: TurnId) => handlers.current.select(id), [])
+  const select = useCallback((id: TurnId, anchor?: Mark) => handlers.current.select(id, anchor), [])
   const fold = useCallback((id: TurnId) => handlers.current.fold(id), [])
   const ask = useCallback((note: Note) => handlers.current.ask(note), [])
   const branch = useCallback<AskBranch>((...args) => handlers.current.branch(...args), [])

@@ -4,7 +4,7 @@ import type { TurnId } from '../core/turn.ts'
 import type { SessionId } from './contract.ts'
 
 export const canvasPath = '/api/adhdcanvas/state'
-export type Note = { id: string; from?: TurnId; text: string }
+export type Note = { id: string; from?: TurnId; quote?: Mark; text: string }
 export type Preferences = {
   inputs?: Record<TurnId, TurnId[]>
   quotes?: Record<TurnId, Anchor>

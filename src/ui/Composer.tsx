@@ -66,6 +66,12 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
 
   function change(value: string, nextNotes = notes) {
     const next = { text: value, notes: nextNotes }
+    if (branch?.parked) {
+      const store = canvas.storage.board(branch.root)
+      const p = store.getSnapshot()
+      const notes = p.notes?.map(n => n.id === branch.parked ? { ...n, text:value } : n)
+      if (notes) store.set({ ...p, notes })
+    }
     setContent(next)
     if (value || nextNotes.length) canvas.drafts.set(key, next)
     else canvas.drafts.delete(key)

@@ -14,7 +14,7 @@ const mark = anchor.extend({ note: id.optional(), underline: z.boolean().optiona
 const board = z.strictObject({
   inputs: z.record(id, z.array(id)).optional(),
   quotes: z.record(id, anchor).optional(),
-  notes: z.array(z.strictObject({ id, from: id.optional(), text: z.string() })).optional(),
+  notes: z.array(z.strictObject({ id, from: id.optional(), quote: mark.optional(), text: z.string() })).optional(),
   positions: z.record(id, z.strictObject({ x: z.number(), y: z.number() })),
   selected: id.optional(), history: z.record(id, index).optional(),
   folded: z.array(id).optional(), pins: z.array(id).optional(),
