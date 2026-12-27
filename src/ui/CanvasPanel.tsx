@@ -6,7 +6,7 @@ import {
 import { currentSession, type SessionId } from '../dsh/contract.ts'
 import type { Canvas, Draft, OpenRequest, Note } from '../dsh/board.ts'
 import { initialHistory } from '../dsh/feed.ts'
-import { canFollow, draftReply, draftSize, expandedSize, layout, ownerOf, pathTo, projectMap, type Card, type Link, type Size } from '../core/graph.ts'
+import { canFollow, draftReply, draftSize, expandedSize, layout, ownerOf, pathTo, projectMap, type Link, type Size } from '../core/graph.ts'
 import { type Anchor, type Mark, separateQuestion } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 import { SessionMenu } from './SessionMenu.tsx'
@@ -20,15 +20,9 @@ import { Composer } from './Composer.tsx'
 const none: TurnId[] = []
 const emptyNotes: Note[] = []
 
-function title(card: Card) {
-  const { turn, versions, quote } = card
-  const question = separateQuestion(turn.question, quote).text || '继续对话'
-  return versions.length > 1 ? '版本 ' + (versions.indexOf(turn.id) + 1) + ' · ' + question : question
-}
-
-function Branches({ cards, ids, select }: { cards: Map<TurnId, Card>; ids: TurnId[]; select: (id: TurnId) => void }) {
+function Branches({ label, ids, select }: { label: (id: TurnId) => string; ids: TurnId[]; select: (id: TurnId) => void }) {
   const [open, toggle] = useState(false)
-  const items = ids.map(id => ({ id, label: preview(title(cards.get(id)!)) }))
+  const items = ids.map(id => ({ id, label: label(id) }))
   return <nav aria-label="后续分支" className="ac-trail">
     {items.slice(0, 2).map(({ id, label }) =>
       <button key={id} className="ac-path" title={label} onClick={() => select(id)}>{label}</button>)}
@@ -102,12 +96,24 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }, [focus, root, links])
   const cards = useMemo(() => layout(root, links, new Map([...histories].map(([id, h]) => [id, h.turns])), prefs.quotes),
     [root, links, histories, prefs.quotes])
+  const provider = canvas.sources.provider
+  const source = useSyncExternalStore(provider.subscribe, provider.getSnapshot)
+  const captions = useMemo(() => new Map([...cards.values()].map(({turn, quote}) => {
+    const raw = separateQuestion(turn.question, quote).text
+    return [turn.id, source?.splitQuestion?.(raw)?.text || raw || '继续对话']
+  })), [cards, source])
+  function label(id: TurnId) {
+    const card = cards.get(id)
+    if (!card) return '来源已移除'
+    const version = card.versions.length > 1 ? '版本 ' + (card.versions.indexOf(id) + 1) + ' · ' : ''
+    return version + (prefs.titles?.[id] || preview(captions.get(id)!))
+  }
   const markings = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
   const turns = useMemo(() => [...cards.values()].map(c => ({
-    ...c.turn, question: [prefs.titles?.[c.turn.id],title(c)].filter(Boolean).join(' · '),
+    ...c.turn, question: [prefs.titles?.[c.turn.id],captions.get(c.turn.id)].filter(Boolean).join(' · '),
     answer: reviews[c.turn.id]?.revised ?? c.turn.answer,
-  })), [cards, reviews, prefs.titles])
+  })), [cards, reviews, captions, prefs.titles])
   useEffect(() => {
     for (const { turn } of cards.values()) canvas.reviews.load(turn)
   }, [canvas, cards])
@@ -217,7 +223,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       const full = reviews[id]?.revised ?? card.turn.answer
       const marked = (markings[id] ?? []).filter(m => m.underline !== false).sort((a,b) => a.offset - b.offset)
         .map(m => m.text).join('\n…\n')
-      return [{ id, title: (prefs.titles?.[id] || preview(title(card))).slice(0, 60), full, marked, text: marked || full }]
+      return [{ id, title: label(id).slice(0, 60), full, marked, text: marked || full }]
     })
     if (materials.length < 2) return
     const from = materials[0]!.id
@@ -282,7 +288,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
-      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
@@ -302,7 +308,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
           <Tooltip portal side="bottom" label="在这里记便签">
             <Button size="sm" aria-label="新建便签" onClick={addNote}><IconListPenOutlineRegular /></Button>
           </Tooltip>
-          {path.length > 1 && <Button size="sm" title={path[0]?.turn.question} onClick={() => select(path[0]!.turn.id)}>
+          {path.length > 1 && <Button size="sm" title={label(path[0]!.turn.id)} onClick={() => select(path[0]!.turn.id)}>
             <IconBranchOutlineRegular />回到起点
           </Button>}
           {!!parked.length && <Menu portal open={laterOpen} onClose={() => later(false)}
@@ -313,7 +319,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
             anchor={<Button size="sm" aria-label="固定节点列表" onClick={() => openPins(!pinsOpen)}>
               <IconPinOutlineRegular />{pins.length}
             </Button>}
-            items={pins.map(id => ({ id, label: cards.has(id) ? (prefs.titles?.[id] || preview(title(cards.get(id)!))).slice(0, 40) : '载入中…',
+            items={pins.map(id => ({ id, label: cards.has(id) ? label(id).slice(0, 40) : '载入中…',
               disabled: !cards.has(id) }))}
             onSelect={id => { select(id); openPins(false) }} />}
         </div>}
@@ -331,11 +337,11 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     </div>
     {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
       tools={<>{prefs.inputs?.[active.id]?.map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
-        onClick={() => select(id)}>↖ 材料 {i+1} · {(prefs.titles?.[id] || (cards.has(id) ? preview(title(cards.get(id)!)) : '来源已移除')).slice(0,22)}</Button>)}
+        onClick={() => select(id)}>↖ 材料 {i+1} · {label(id).slice(0,22)}</Button>)}
         <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
-      {current.children.length > 1 && <Branches key={'paths:' + active.id} cards={cards} ids={current.children} select={select} />}
+      {current.children.length > 1 && <Branches key={'paths:' + active.id} label={label} ids={current.children} select={select} />}
       {composer}
     </Reader>}
   </div>

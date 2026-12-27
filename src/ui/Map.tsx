@@ -16,7 +16,7 @@ import { Answer, selectedPassage, type AskBranch } from './Answer.tsx'
 import { ActivityLog, Interaction } from './ActivityLog.tsx'
 import type { BranchDraft, Canvas, Note } from '../dsh/board.ts'
 import type { SessionId } from '../dsh/contract.ts'
-import { separateQuestion, type Mark } from '../core/quote.ts'
+import type { Mark } from '../core/quote.ts'
 import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
 type NodeData = {
@@ -38,6 +38,7 @@ type TurnNode = Node<NodeData, 'turn'>
 type MapNode = TurnNode | NoteNode | BranchNode
 const Actions = createContext<Pick<MapProps, 'rename' | 'fold' | 'pin' | 'canvas' | 'expand' | 'select' | 'branch'> | null>(null)
 type MapProps = {
+  captions: Map<string, string>
   titles?: Record<string,string>
   rename: (id: string, text: string) => void
   inputs?: Record<string,string[]>
@@ -148,7 +149,7 @@ function revealAxis(start: number, size: number, min: number, max: number) {
   return Math.min(0, max - start - size)
 }
 
-function View({ titles, inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
+function View({ captions, titles, inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
   canvas, drafts, newDraft, focused }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
@@ -176,9 +177,9 @@ function View({ titles, inputs, picked, toggle, cards, notes, editing, active, s
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
-      const result: MapNode[] = cards.map<TurnNode>(({ turn, position, quote, versions, hiddenCount, children, branch, size, expanded }) => {
+      const result: MapNode[] = cards.map<TurnNode>(({ turn, position, versions, hiddenCount, children, branch, size, expanded }) => {
         const version = versions.length > 1 ? ' · 版本 ' + (versions.indexOf(turn.id) + 1) : ''
-        const question = separateQuestion(turn.question, quote).text
+        const question = captions.get(turn.id) ?? turn.question
         const item = byId.get(turn.id)
         const prev = item?.type === 'turn' ? item : undefined
         const point = focus ? position : positions[turn.id] ?? position
@@ -227,7 +228,7 @@ function View({ titles, inputs, picked, toggle, cards, notes, editing, active, s
       }
       return previous.length === result.length && result.every((item, i) => item === previous[i]) ? previous : result
     })
-  }, [setNodes, titles, cards, picked, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
+  }, [setNodes, captions, titles, cards, picked, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
   const center = useCallback((animated: boolean) => {
     const node = active ? flow.getNode(active) : undefined
     if (!node) return
