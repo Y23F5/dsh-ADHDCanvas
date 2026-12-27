@@ -26,3 +26,11 @@
 .ac-thread-answer .ac-passage-box { padding-inline:6px; }
 .ac-context { flex-wrap:wrap; }
 .ac-context button { white-space:nowrap; }
+.ac-article-select { max-width:min(40cqw,340px); color:var(--ac-secondary); font:inherit; font-size:13px; background:var(--ac-bg); border:0; text-overflow:ellipsis; padding:4px; }
+.ac-only { margin-left:auto; border:1px solid var(--ac-line); background:transparent; border-radius:9px; font:inherit; font-size:13px; color:var(--ac-secondary); padding:5px 10px; }
+.ac-only[aria-pressed=true],.ac-only:hover { background:var(--ac-hover); color:var(--ac-link); }
+.ac-questions .ac-passage-heading button { white-space:pre-wrap; text-align:left; font-size:15px; color:var(--ac-ink); margin-block:6px; }
+.ac-questions .ac-passage-heading button:hover { color:var(--ac-link); }
+.ac-questions .ac-passage-box { padding:10px 16px; }
+.ac-questions .ac-thread-q b { color:var(--ac-link); }
+.ac-original [hidden] { display:none; }

@@ -6,7 +6,7 @@ import type { Anchor } from '../core/quote.ts'
 import type { Canvas, Note } from '../dsh/board.ts'
 import { Answer, type AskBranch } from './Answer.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
-import { markText, rangeIn } from './ranges.ts'
+import { markText, rangeIn, reveal } from './ranges.ts'
 
 type Props = {
   canvas: Canvas
@@ -18,6 +18,7 @@ type Props = {
   readNode: (id: string, anchor?: Anchor) => void
   askNote: (note: Note) => void
   revised: Record<string, { revised?: string }>
+  changeArticle: (id:string) => void
   back: () => void
 }
 
@@ -92,11 +93,11 @@ function Question({ page, card }: { page: Props; card: Card }) {
   </div>
 }
 
-function Section({ page, group, card }: { page: Props; group: Passage; card: Card }) {
+function Section({ page, group, card, jump }: { page: Props; group: Passage; card: Card; jump?: (anchor:Anchor) => void }) {
   return <section className="ac-passage">
     <div className="ac-passage-box">
       <div className="ac-passage-heading">
-        {group.anchor ? <button title={group.anchor.text} onClick={() => page.readNode(card.turn.id,group.anchor)}>“{group.anchor.text}”</button>
+        {group.anchor ? <button title={group.anchor.text} onClick={() => jump ? jump(group.anchor!) : page.readNode(card.turn.id,group.anchor)}>“{group.anchor.text}”</button>
           : <span>整轮追问</span>}
         <small className="ac-not-found">原句已变化</small>
       </div>
@@ -125,19 +126,46 @@ function Article({ page, card }: { page: Props; card: Card }) {
 }
 
 export function Original(page: Props) {
-  const { article, captions } = page
+  const { article, captions, cards } = page
+  const [only, filter] = useState(false)
+  const area = useRef<HTMLDivElement>(null)
+  const [jump, go] = useState<Anchor>()
+  const groups = passages(article, cards, page.notes)
+  const choices = [...cards.values()].filter(c => c === article || c.children.some(id => cards.get(id)?.quote)
+    || page.notes.some(n => n.from === c.turn.id))
+  useLayoutEffect(() => {
+    const root = area.current?.querySelector<HTMLElement>('.ac-article > .ac-answer > [data-ac-answer]')
+    if (!root || only || !jump || !reveal(root, jump)) return
+    return markText(root,[jump],'adhdcanvas-focus')
+  },[only, jump, article.turn.id])
+  const find = (anchor: Anchor) => { filter(false); go({ ...anchor }) }
   return <section className="ac-original" aria-label="按原文阅读">
     <nav className="ac-original-bar">
       <Button size="sm" onClick={page.back}>‹ 画布</Button>
       <span className="ac-separator" /><strong>按原文阅读</strong>
-      <span className="ac-subtle">第 {article.turn.number} 轮</span>
+      <select className="ac-article-select" aria-label="选择原文" value={article.turn.id}
+        onChange={e => { go(undefined); page.changeArticle(e.target.value) }}>
+        {choices.map(c => <option key={c.turn.id} value={c.turn.id}>
+          第 {c.turn.number} 轮 · {captions.get(c.turn.id)?.slice(0, 56)}
+        </option>)}
+      </select>
+      <button className="ac-only" aria-pressed={only} onClick={() => { go(undefined); filter(!only) }}>
+        {only ? '显示完整原文' : '只看我问过的地方'}
+      </button>
     </nav>
-    <div key={article.turn.id} className="ac-document">
+    <div ref={area} hidden={only} key={article.turn.id} className="ac-document">
       <div className="ac-paper">
         <h2>{captions.get(article.turn.id)}</h2>
         <ActivityLog steps={article.turn.activity} />
         <Article page={page} card={article} />
       </div>
     </div>
+    {only && <div key={'focus:' + article.turn.id} className="ac-document ac-questions">
+      <div className="ac-paper">
+        <h2>{captions.get(article.turn.id)}</h2>
+        {!groups.length && <p className="ac-subtle">这篇回答还没有追问。选中原文可以直接提问或稍后研究。</p>}
+        {groups.map((group,i) => <Section key={i} page={page} card={article} group={group} jump={find} />)}
+      </div>
+    </div>}
   </section>
 }

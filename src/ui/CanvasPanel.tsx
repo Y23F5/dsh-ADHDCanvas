@@ -295,7 +295,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const article = articleId ? cards.get(articleId) : undefined
   const openOriginal = () => current && articleAt(articleFor(cards, current).turn.id)
   return <div className="ac-body">
-    {article && <Original article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
+    {article && <Original changeArticle={articleAt} article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
       revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} />}
     <div className="ac-map">
       {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
