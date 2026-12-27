@@ -11,7 +11,7 @@ import { CanvasPanel } from './ui/CanvasPanel.tsx'
 import { Annotations } from './ui/Annotations.tsx'
 
 export const name = 'adhdcanvas'
-export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession', 'modelDirectories', 'remote', 'remote.permissionPresets']
+export const inject = ['slots', 'sessions', 'uiConversation', 'layout', 'uiWorkspace', 'workspaces', 'uiSession', 'modelDirectories']
 const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {

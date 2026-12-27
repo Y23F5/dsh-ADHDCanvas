@@ -106,10 +106,6 @@ export function createReviews(host: Host, storage: Storage) {
       // Host-created children may not yet be in the client catalog.
       if (!host.sessions.list.getSnapshot().byId[id]) await host.sessions.refresh()
       signal.throwIfAborted()
-      const permission = await host.remote.permissionPresets.set({ sessionId: id, preset: 'read-only' })
-      if (!permission.ok) throw Error(permission.error.message)
-      if (permission.value.currentValue !== 'read-only') throw Error('请检查 DSH 的只读权限配置')
-      signal.throwIfAborted()
       set('auditing')
       await prompt(host, id, auditPrompt(turn.question, turn.answer), { model, signal })
       const [report] = await reviewLane(host, ref, signal, publish)
