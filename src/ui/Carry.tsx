@@ -172,17 +172,17 @@ export function Returned({item,cards,open,locate,detach,revised}: {
     hint={source ? '第 ' + source.turn.number + ' 轮' : '来源暂不可用'}
     locate={source ? () => locate(item.source.turn) : undefined}>
     <div className="ac-returned">
-      <div className="ac-return-head">
-        <small>带回的解释</small>
+      <p>{item.source.anchor.text}</p>
+      {source && !current && <small>这里保留了带回时的摘录</small>}
+      <div className="ac-return-meta">
         <button className="ac-origin" disabled={!current} title={item.question}
           onClick={()=>open(item.source.turn,item.source.anchor,item.version)}>
           {current && source ? '第 ' + source.turn.number + ' 轮 ↗' : '来源版本暂不可用'}
         </button>
         <small>{original ? '原回答' : '核实修订版'}{model && ' · ' + model}</small>
-      </div>
-      <p>{item.source.anchor.text}</p>
-      {source && !current && <small>这里保留了带回时的摘录</small>}
-      <div className="ac-return-meta">
+        {confirm ? <><button className="ac-origin" onClick={detach}>确认移除</button>
+          <button className="ac-origin" onClick={()=>ask(false)}>保留</button></>
+          : <button className="ac-origin" onClick={()=>ask(true)}>移除此处</button>}
         {item.evidence.map(ev=>{
           const turn = cards.get(ev.turn)?.turn
           const call = turn && [...callsOf(turn.activity)].find(c=>c.id===ev.call && c.name===ev.name)
@@ -192,9 +192,6 @@ export function Returned({item,cards,open,locate,detach,revised}: {
             {call && <pre>{call.output}</pre>}
           </details>
         })}
-        {confirm ? <><button className="ac-origin" onClick={detach}>确认移除</button>
-          <button className="ac-origin" onClick={()=>ask(false)}>保留</button></>
-          : <button className="ac-origin" onClick={()=>ask(true)}>移除此处</button>}
       </div>
     </div>
   </ReadingRow>

@@ -59,6 +59,8 @@ function useMargins(ref: RefObject<HTMLDivElement | null>, groups: Passage[], an
       }
       box.dataset.inline = 'true'
       slot.boxes.push(box)
+      // Keep the quote visible when a paragraph has multiple different anchors.
+      if (slot.boxes.length > 1) for (const line of slot.boxes) line.dataset.shared = 'true'
     }
     function position() {
       for (const { spacer, boxes } of slots.values()) {
@@ -80,7 +82,7 @@ function useMargins(ref: RefObject<HTMLDivElement | null>, groups: Passage[], an
       observer.disconnect()
       clear?.()
       for (const {spacer} of slots.values()) spacer.remove()
-      boxes.forEach(b => { delete b.dataset.inline; delete b.dataset.missing; b.style.removeProperty('top') })
+      boxes.forEach(b => { delete b.dataset.inline; delete b.dataset.shared; delete b.dataset.missing; b.style.removeProperty('top') })
     }
   },[ref,groups,answer])
 }
