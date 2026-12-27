@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { ReadingRow } from './ReadingRow.tsx'
 import { Returned } from './Carry.tsx'
 import type { Extract, Destination } from '../core/extracts.ts'
 import type { Card } from '../core/graph.ts'
@@ -17,6 +18,7 @@ type Props = {
   article: Card
   notes: Note[]
   ask: AskBranch
+  locate: (id:string) => void
   readNode: (id: string, anchor?: Anchor, version?:Extract['version']) => void
   extracts: Extract[]
   detach: (id:string,dest:Destination)=>void
@@ -83,19 +85,14 @@ function useMargins(ref: RefObject<HTMLDivElement | null>, groups: Passage[], an
 }
 
 function Question({ page, card }: { page: Props; card: Card }) {
-  const [open, show] = useState(false)
   const { turn } = card
-  return <div className="ac-thread">
-    <button className="ac-thread-q" aria-expanded={open} onClick={() => show(!open)}>
-      <span aria-hidden="true">›</span><b>{page.captions.get(turn.id)}</b>
-      {!!card.children.length && <small>{card.children.length} 条后续</small>}
-    </button>
-    {open && <div className="ac-thread-answer">
-      <ActivityLog steps={turn.activity} />
-      <Article card={card} page={page} />
-      <Button size="sm" onClick={() => page.readNode(turn.id)}>在画布中定位 ↗</Button>
-    </div>}
-  </div>
+  const locate = () => page.locate(turn.id)
+  return <ReadingRow title={page.captions.get(turn.id) ?? '继续对话'} locate={locate}
+    hint={card.children.length ? card.children.length + ' 条后续' : undefined}>
+    <ActivityLog steps={turn.activity} />
+    <Article card={card} page={page} />
+    <Button size="sm" onClick={locate}>在画布中定位 ↗</Button>
+  </ReadingRow>
 }
 
 function Section({ page, group, card, jump }: { page: Props; group: Passage; card: Card; jump?: (anchor:Anchor) => void }) {
@@ -107,7 +104,7 @@ function Section({ page, group, card, jump }: { page: Props; group: Passage; car
         <small className="ac-not-found">原句已变化</small>
       </div>
       {group.extracts.map(item => <Returned key={item.id} item={item} cards={page.cards} revised={page.revised}
-        open={page.readNode} detach={() => page.detach(item.id,{turn:card.turn.id,anchor:group.anchor!})} />)}
+        open={page.readNode} locate={page.locate} detach={() => page.detach(item.id,{turn:card.turn.id,anchor:group.anchor!})} />)}
       {group.children.map(id => <Question key={id} page={page} card={page.cards.get(id)!} />)}
       {group.waiting.map(note => <button key={note.id} className="ac-thread-q" onClick={() => page.askNote(note)}>
         <small>待问</small><b>{note.text || '从这句继续提问'}</b>
@@ -177,7 +174,7 @@ export function Original(page: Props) {
       <div className="ac-paper">
         <h2>{captions.get(article.turn.id)}</h2>
         {!groups.length && <p className="ac-subtle">这篇回答还没有追问。选中原文可以直接提问或稍后研究。</p>}
-        {groups.map((group,i) => <Section key={i} page={page} card={article} group={group} jump={find} />)}
+        {groups.map(group => <Section key={group.anchor ? group.anchor.offset + ':' + group.anchor.text : 'whole'} page={page} card={article} group={group} jump={find} />)}
       </div>
     </div>}
   </section>

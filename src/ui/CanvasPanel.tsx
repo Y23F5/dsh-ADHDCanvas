@@ -80,7 +80,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [picked, pick] = useState<string[]>([])
   const toggle = useCallback((id: string) => pick(ids => ids.includes(id) ? ids.filter(k => k !== id) : [...ids,id]), [])
   const [laterOpen, later] = useState(false)
-  const parked = prefs.notes?.filter(n => n.quote) ?? emptyNotes
+  const parked = useMemo(() => prefs.notes?.filter(n => n.quote) ?? emptyNotes, [prefs.notes])
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string>()
   const [composing, compose] = useState<Note>()
@@ -89,6 +89,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [articleId, articleAt] = useState<string>()
   const [book, keep] = useState<string>()
   const [pickedText, capture] = useState<Picked>()
+  const [nodeJump, centerNode] = useState<{ turn:string; article:string }>()
   const [articleJump, pointAt] = useState<Destination>()
   const [showVersion, versionAt] = useState<Extract['version']>()
   const [restoring, restore] = useState<Place>()
@@ -224,6 +225,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     const turn = cards.get(id)?.turn
     if (!turn) return
     restore(undefined)
+    centerNode(undefined)
     versionAt(version)
     articleAt(undefined)
     editNote(undefined)
@@ -342,8 +344,19 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   const article = book ? cards.get(book) : undefined
   const openBook = (id: string) => { keep(id); articleAt(id); pointAt(undefined) }
-  const openOriginal = () => current && openBook(extracts.some(e=>e.targets.some(t=>t.turn===current.turn.id)) || parked.some(n=>n.from===current.turn.id)
-    ? current.turn.id : articleFor(cards, current).turn.id)
+  function openOriginal() {
+    if (!current) return
+    const id = current.turn.id
+    if (nodeJump?.turn === id && cards.has(nodeJump.article)) return openBook(nodeJump.article)
+    const source = extracts.some(e=>e.targets.some(t=>t.turn===id)) || parked.some(n=>n.from===id)
+    openBook(source ? id : articleFor(cards, current).turn.id)
+  }
+  function locate(id:string) {
+    if (!article || !cards.has(id)) return
+    select(id)
+    read(false)
+    centerNode({ turn:id, article:article.turn.id })
+  }
   const start = trail[0]
   const extracts = prefs.extracts ?? emptyExtracts
   function saveExtract(item:Extract) {
@@ -379,9 +392,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     <div className="ac-body" ref={body}>
     {article && <div className="ac-book" aria-hidden={!articleId} inert={!articleId}>
       <Original extracts={extracts} jump={articleJump} detach={removeExtract} changeArticle={openBook} article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
-      revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} /></div>}
-    <div className="ac-map">
-      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap camera={camera} restore={restoring} captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
+      revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} locate={locate} /></div>}
+    <div className="ac-map" inert={!!articleId}>
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap jump={nodeJump} camera={camera} restore={restoring} captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
@@ -390,7 +403,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         moved={(id, point) => store.set({ ...prefs, positions: { ...prefs.positions, [id]: point } })} />}
       <div className="ac-tools">
         {!history.loading && <div className="ac-context">
-          {current && <Button size="sm" onClick={openOriginal}>按原文阅读</Button>}
+          {current && !reading && <Button size="sm" onClick={openOriginal}>按原文阅读</Button>}
           <Button size="sm" title="Ctrl 点击多个回答，沿首个节点继续" aria-pressed={!!active && picked.includes(active.id)}
             disabled={!active?.answer || active.state === 'running'} onClick={() => active && toggle(active.id)}>
             {picked.length ? '已选 ' + picked.length : '多选'}

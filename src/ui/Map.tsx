@@ -38,6 +38,7 @@ type TurnNode = Node<NodeData, 'turn'>
 type MapNode = TurnNode | NoteNode | BranchNode
 const Actions = createContext<Pick<MapProps, 'rename' | 'fold' | 'pin' | 'canvas' | 'expand' | 'select' | 'branch'> | null>(null)
 type MapProps = {
+  jump?: { turn:string }
   camera: { current?: import('@xyflow/react').Viewport }
   restore?: import('./return.ts').Place
   captions: Map<string, string>
@@ -151,13 +152,14 @@ function revealAxis(start: number, size: number, min: number, max: number) {
   return Math.min(0, max - start - size)
 }
 
-function View({ camera, restore, captions, titles, inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
+function View({ camera, restore, jump, captions, titles, inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
   canvas, drafts, newDraft, focused }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
   const width = useStore(s => s.width)
   const height = useStore(s => s.height)
   const ready = useStore(s => !!s.panZoom)
+  const centered = useRef<typeof jump>(undefined)
   const restored = useRef<typeof restore>(undefined)
   const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean; editor?: string; expanded?: string }>(undefined)
   const edges = useMemo<Edge[]>(() => {
@@ -252,6 +254,16 @@ function View({ camera, restore, captions, titles, inputs, picked, toggle, cards
         { zoom: scale, duration: last ? duration() : 0 })
       return
     }
+    if (jump && jump !== centered.current && jump.turn === active) {
+      const target = nodes.find(n => n.id === active && n.selected)
+      if (!target) return
+      centered.current = jump
+      viewport.current = { width, height, active, focus, count:nodes.length, manual:!!Object.keys(positions).length, expanded }
+      const zoom = Math.max(.18, Math.min(Math.max(.88,flow.getZoom()), (width-56)/target.width!, (height-148)/target.height!))
+      void flow.setCenter(target.position.x + target.width!/2, target.position.y + target.height!/2,
+        { zoom, duration:duration() })
+      return
+    }
     if (restore?.camera && restore !== restored.current && active === restore.turn && nodes.some(n => n.id === active)) {
       restored.current = restore
       viewport.current = { width, height, active, focus, count:nodes.length, manual:!!Object.keys(positions).length, expanded }
@@ -290,7 +302,7 @@ function View({ camera, restore, captions, titles, inputs, picked, toggle, cards
       if (dx || dy) void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: duration() })
     })
     return () => cancelAnimationFrame(frame)
-  }, [restore, flow, ready, width, height, nodes, active, center, focus, positions, editing])
+  }, [restore, jump, flow, ready, width, height, nodes, active, center, focus, positions, editing])
   return <ReactFlow<MapNode>
     onMove={(_, position) => { camera.current = position }}
     nodeTypes={nodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange}

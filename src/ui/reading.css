@@ -14,10 +14,16 @@
 .ac-passage-heading button:hover { color:var(--ac-link); }
 .ac-not-found { display:none; flex-shrink:0; }
 [data-missing] > .ac-passage-box > .ac-passage-heading > .ac-not-found { display:block; }
+.ac-thread-head { display:flex; align-items:flex-start; }
+.ac-thread-toggle { flex:none; padding:0; width:26px; min-height:32px; background:none; border:0; border-radius:6px; color:var(--ac-link); }
+.ac-thread-toggle span { display:block; font-size:19px; line-height:1; transition:transform .14s; }
+.ac-thread-toggle[aria-expanded=true] span { transform:rotate(90deg); }
+.ac-thread-head .ac-thread-q { flex:1; min-width:0; }
+.ac-thread-head .ac-thread-q b { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ac-thread-head:has([aria-expanded=true]) b { white-space:pre-wrap; }
+.ac-thread-head .ac-thread-q .ac-thread-locate { color:var(--ac-link); }
 .ac-thread-q { width:100%; font:inherit; color:var(--ac-ink); display:flex; gap:9px; align-items:baseline; padding:6px; text-align:left; background:transparent; border:none; border-radius:7px; }
-.ac-thread-q:hover { background:var(--ac-hover); }
-.ac-thread-q span { color:var(--ac-link); font-size:19px; line-height:1; transition:transform .14s; }
-.ac-thread-q[aria-expanded=true] span { transform:rotate(90deg); }
+.ac-thread-q:hover,.ac-thread-toggle:hover { background:var(--ac-hover); }
 .ac-thread-q b { font-weight:500; overflow-wrap:anywhere; }
 .ac-thread-q small { color:var(--ac-secondary); white-space:nowrap; }
 .ac-thread-q b + small { margin-left:auto; }
@@ -52,7 +58,7 @@
 .ac-carry section { padding-left:10px; }
 .ac-carry section details { margin:0 0 8px 24px; }
 .ac-carry pre { font:12px/1.6 monospace; max-height:22vh; white-space:pre-wrap; overflow:auto; }
-.ac-returned { border-radius:10px; padding:10px 12px; margin:10px 4px; background:var(--ac-bg); border:1px solid var(--ac-line); }
+.ac-returned { border-radius:10px; padding:10px 12px; margin:0 0 6px; background:var(--ac-bg); border:1px solid var(--ac-line); }
 .ac-returned p { margin:6px 0; white-space:pre-wrap; line-height:1.7; }
 .ac-return-head,.ac-return-meta { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; color:var(--ac-secondary); }
 .ac-return-meta > details { width:100%; margin:0; }
