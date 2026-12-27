@@ -2,9 +2,10 @@ import type { Extract } from '../core/extracts.ts'
 import type { Link, Point, Sizes } from '../core/graph.ts'
 import type { Anchor, Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
-import type { SessionId } from './contract.ts'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 export const canvasPath = '/api/adhdcanvas/state'
+export const reviewPath = '/api/adhdcanvas/review-session'
 export type Note = { id: string; from?: TurnId; quote?: Mark; text: string }
 export type Preferences = {
   extracts?: Extract[]

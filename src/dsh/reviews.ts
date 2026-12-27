@@ -5,8 +5,8 @@ import type { Host, SessionId } from './contract.ts'
 import { Feed } from './feed.ts'
 import { cancel, prompt } from './send.ts'
 import { selectedModel } from './models.ts'
-
-import type { Phase, RecordRef } from './data.ts'
+import { reviewPath, type Phase, type RecordRef } from './data.ts'
+import { requestCanvas } from './transport.ts'
 import type { Storage } from './storage.ts'
 export type Review = {
   phase: Phase
@@ -94,10 +94,17 @@ export function createReviews(host: Host, storage: Storage) {
     try {
       const model = await selectedModel(host, source)
       signal.throwIfAborted()
-      const origin = host.sessions.list.getSnapshot().byId[source]?.origin
-      const id = await host.sessions.fork({ sessionId: source, atSeq: cut,
-        origin: origin === 'side' || origin === 'subagent' ? undefined : 'side' })
+      const response = await requestCanvas(reviewPath, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, signal,
+        body: JSON.stringify({ sessionId: source, atSeq: cut }),
+      })
+      if (!response.ok) throw Error('DSH 无法创建核实侧会话')
+      const { sessionId: id } = await response.json() as { sessionId: SessionId }
+      if (!id || id === source) throw Error('DSH 未返回独立的核实会话')
       ref = { id, cut, phase: 'preparing', sourceEnd: turn.endSeq }
+      signal.throwIfAborted()
+      // Host-created children may not yet be in the client catalog.
+      if (!host.sessions.list.getSnapshot().byId[id]) await host.sessions.refresh()
       signal.throwIfAborted()
       const permission = await host.remote.permissionPresets.set({ sessionId: id, preset: 'read-only' })
       if (!permission.ok) throw Error(permission.error.message)

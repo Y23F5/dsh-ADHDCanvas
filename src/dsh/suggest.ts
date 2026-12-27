@@ -1,8 +1,7 @@
 import { suggestionPath, type prepareSuggestion, type Suggestion } from '../core/suggest.ts'
 import type { Host, SessionId } from './contract.ts'
 import { selectedModel } from './models.ts'
-
-type Carrier = { __DSH_TRANSPORT__?: { fetch?: (url: string, init: RequestInit) => Promise<Response> } }
+import { requestCanvas } from './transport.ts'
 
 export async function suggest(host: Host, source: SessionId, prepared: ReturnType<typeof prepareSuggestion>, signal: AbortSignal): Promise<Suggestion> {
   signal.throwIfAborted()
@@ -12,8 +11,7 @@ export async function suggest(host: Host, source: SessionId, prepared: ReturnTyp
   signal.throwIfAborted()
   if (!selection) throw Error('当前会话没有可用的 DSH 模型。')
   const { provider, model, reasoningEffort } = selection
-  const request = (globalThis as Carrier).__DSH_TRANSPORT__?.fetch ?? fetch
-  const response = await request(new URL(suggestionPath.slice(1), document.baseURI).href, {
+  const response = await requestCanvas(suggestionPath, {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal,
     body: JSON.stringify({ provider, model, reasoningEffort, prompt: prepared.prompt }),
   })

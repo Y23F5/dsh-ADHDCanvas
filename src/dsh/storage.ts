@@ -3,14 +3,9 @@ import { canvasPath, keyOf, type Change, type Entry, type Preferences, type Reco
 import type { Link } from '../core/graph.ts'
 import type { Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
+import { requestCanvas } from './transport.ts'
 
 type Status = { ready: boolean; error?: string; conflict?: boolean }
-type Carrier = { __DSH_TRANSPORT__?: { fetch?: (url: string, init: RequestInit) => Promise<Response> } }
-
-function request(init: RequestInit) {
-  const carrier = (globalThis as Carrier).__DSH_TRANSPORT__?.fetch ?? ((url, options) => fetch(url, options))
-  return carrier(new URL(canvasPath.slice(1), document.baseURI).href, init)
-}
 
 export function createStorage() {
   const status = createSnapshotStore<Status>({ ready: false })
@@ -29,7 +24,7 @@ export function createStorage() {
   async function load() {
     status.set({ ready: false })
     try {
-      const response = await request({ method: 'GET', cache: 'no-store', signal: controller.signal })
+      const response = await requestCanvas(canvasPath, { method: 'GET', cache: 'no-store', signal: controller.signal })
       if (!response.ok) throw Error('读取画布记录失败 · DSH ' + response.status)
       const items: Snapshot[] = await response.json()
       const lanes: Link[] = []
@@ -66,7 +61,7 @@ export function createStorage() {
     sending.set(key, change)
     try {
       const body = JSON.stringify(change)
-      const response = await request({
+      const response = await requestCanvas(canvasPath, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body,
         keepalive: body.length < 12000,
       })
