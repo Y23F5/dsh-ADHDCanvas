@@ -28,7 +28,7 @@ export function rangeIn(root: HTMLElement, anchor: Anchor) {
   }
 }
 
-function paint(ranges: Range[], name: string) {
+export function paint(ranges: Range[], name: string) {
   if (!ranges.length || !CSS.highlights) return
   const set = CSS.highlights.get(name) ?? new Highlight()
   ranges.forEach(r => set.add(r))

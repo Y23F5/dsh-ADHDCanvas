@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { IconCloseOutlineRegular, IconPinOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { preview, type Turn } from '../core/turn.ts'
+import { MarginBadge, Sidenote, useMargin } from './Sidenote.tsx'
+import type { Turn } from '../core/turn.ts'
 import type { Card } from '../core/graph.ts'
 import type { Passage } from '../core/reading.ts'
 import { sameAnchor, type Anchor, type Mark } from '../core/quote.ts'
@@ -47,12 +47,10 @@ export function ReadingMargin({host, canvas, turn, groups, cards, captions, revi
   const marks = useSyncExternalStore(canvas.marks.subscribe,canvas.marks.getSnapshot)[turn.id] ?? empty
   const entries = useMemo(()=>entriesFor(groups,marks),[groups,marks])
   const [spots, setSpots] = useState<Spot[]>([])
-  const [pinned,pin] = useState<string>()
-  const [hovered,hover] = useState<string>()
+  const controls = useMargin()
+  const {pinned,current,peek,close,fix,hidePreview} = controls
   const [stage, mount] = useState<HTMLElement>()
   const [wide, setWide] = useState(false)
-  const timer = useRef<number>(undefined)
-  const current = pinned ?? hovered
   const entry = entries.find(e=>e.key===current)
   const spot = spots.find(s=>s.key===current)
   const group = entry?.group
@@ -61,25 +59,12 @@ export function ReadingMargin({host, canvas, turn, groups, cards, captions, revi
   const target = first ?? carried?.source.turn
   const question = first ? captions.get(first) : carried?.question ?? group?.waiting[0]?.text
   const summary = first ? revised[first]?.revised ?? cards.get(first)?.turn.answer : carried?.source.anchor.text
-  function cancel() { window.clearTimeout(timer.current) }
-  function peek(key?:string) {
-    cancel()
-    if (pinned) return
-    timer.current = window.setTimeout(()=>hover(key),key ? 155 : 210)
-  }
-  function close() { cancel(); pin(undefined); hover(undefined) }
-  function fix(key:string) {
-    cancel()
-    hover(undefined)
-    pin(key)
-  }
   function open(key:string) {
     if (pinned === key && target && cards.has(target)) locate(target)
     else fix(key)
   }
   const actions = useRef({open,peek,close})
   useLayoutEffect(()=>{ actions.current = {open,peek,close} })
-  useEffect(()=>cancel,[])
   useLayoutEffect(()=>{
     if (!jump) return
     const entry = entries.find(item=>sameAnchor(item.anchor,jump))
@@ -142,7 +127,6 @@ export function ReadingMargin({host, canvas, turn, groups, cards, captions, revi
       actions.current.peek(key)
     }
     function leave() { last=undefined; root!.style.cursor=''; actions.current.peek() }
-    function hidePreview() { cancel(); hover(undefined) }
     function click(e:MouseEvent) {
       const key = hit(e)
       if (!key) return
@@ -204,47 +188,25 @@ export function ReadingMargin({host, canvas, turn, groups, cards, captions, revi
       if (!pos) return null
       const n=count(e)
       const kind=n ? n+' 条追问' : e.group?.waiting.length ? '待问' : e.group ? '带回的解释' : '划线和备注'
-      return <button className="ac-margin-anchor" key={e.key} style={{top:pos.line}}
-        aria-label={e.anchor.text.slice(0,48)+' · '+kind} aria-expanded={pinned===e.key}
-        data-current={current===e.key || undefined} onPointerEnter={()=>peek(e.key)}
-        onPointerLeave={()=>peek()} onClick={()=>open(e.key)}>
-        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <path d="M4 3.5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4.5 3v-3H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z" strokeLinejoin="round"/>
-        </svg>{n || (e.group?.waiting.length ? '·' : '')}
-      </button>
+      return <MarginBadge controls={controls} key={e.key} id={e.key} open={open} count={n}
+        label={e.anchor.text.slice(0,48)+' · '+kind} waiting={!!e.group?.waiting.length} style={{top:pos.line}}/>
     })}
     {stage && spot && entry && createPortal(
-      <aside key={entry.key} className="ac-sidenote" aria-label={pinned ? '右侧批注' : '悬浮预览'}
-        data-pinned={!!pinned} data-side={!!pinned && wide} hidden={!visible && !pinned}
-        style={notePosition(stage,spot,!!pinned,wide)}
-        onPointerEnter={cancel} onPointerLeave={()=>peek()}>
-        <header>
-          <button className="ac-note-quote" title={entry.anchor.text} onClick={()=>{
-            if (!pinned) return fix(entry.key)
-            const root=body()
-            if (root) reveal(root,entry.anchor)
-          }}>{entry.anchor.text}</button>
-          {!pinned && <button className="ac-note-icon" title="固定批注" aria-label="固定批注" onClick={()=>fix(entry.key)}><IconPinOutlineRegular size={15}/></button>}
-          <button className="ac-note-icon" aria-label="关闭批注" onClick={close}><IconCloseOutlineRegular size={15}/></button>
-        </header>
-        {!pinned ? <button className="ac-preview-copy" onClick={()=>fix(entry.key)}>
-          {question && <strong>{question}</strong>}
-          <span>{preview(summary || entry.mark?.note || (entry.group?.waiting.length ? '待问' : '查看划线'))}</span>
-        </button> : <>
-          <div className="ac-document ac-note-body">
-            {entry.mark?.note && <div className="ac-note-copy">{entry.mark.note}</div>}
-            {group && section(group,true,false)}
-          </div>
-          <footer>
-            <button onClick={()=>ask(turn.id,entry.mark ?? entry.anchor)}>继续提问</button>
-            {!group && <button onClick={()=>canvas.park(turn.id,entry.mark ?? entry.anchor)}>稍后研究</button>}
-            <button onClick={()=>canvas.markAction.set({turn:turn.id,anchor:entry.mark ?? entry.anchor,ask:m=>ask(turn.id,m)})}>
-              {entry.mark?.note ? '编辑备注' : '备注'}</button>
-            <button onClick={()=>canvas.changeMark(turn.id,entry.mark ?? entry.anchor,{underline:!entry.mark || entry.mark.underline===false})}>
-              {entry.mark && entry.mark.underline!==false ? '取消划线' : '划线'}</button>
-          </footer>
-        </>}
-      </aside>,stage)}
+      <Sidenote key={entry.key} controls={controls} quote={entry.anchor.text} question={question}
+        summary={summary || entry.mark?.note || (entry.group?.waiting.length ? '待问' : '查看划线')}
+        side={wide} hidden={!visible && !pinned} style={notePosition(stage,spot,!!pinned,wide)}
+        reveal={()=>{ const root=body(); if (root) reveal(root,entry.anchor) }}
+        footer={<>
+          <button onClick={()=>ask(turn.id,entry.mark ?? entry.anchor)}>继续提问</button>
+          {!group && <button onClick={()=>canvas.park(turn.id,entry.mark ?? entry.anchor)}>稍后研究</button>}
+          <button onClick={()=>canvas.markAction.set({turn:turn.id,anchor:entry.mark ?? entry.anchor,ask:m=>ask(turn.id,m)})}>
+            {entry.mark?.note ? '编辑备注' : '备注'}</button>
+          <button onClick={()=>canvas.changeMark(turn.id,entry.mark ?? entry.anchor,{underline:!entry.mark || entry.mark.underline===false})}>
+            {entry.mark && entry.mark.underline!==false ? '取消划线' : '划线'}</button>
+        </>}>
+        {entry.mark?.note && <div className="ac-note-copy">{entry.mark.note}</div>}
+        {group && section(group,true,false)}
+      </Sidenote>,stage)}
   </>
 }
 

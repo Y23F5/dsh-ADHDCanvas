@@ -144,3 +144,30 @@
 .ac-note-body .ac-thread-answer [data-ac-answer] :is(p,ul,ol) { margin-block:8px; font-size:inherit; line-height:inherit; }
 .ac-note-body .ac-thread-answer [data-ac-answer] :is(h1,h2,h3,h4) { margin-block:9px 4px; font-size:15px; }
 .ac-note-body .ac-thread-answer [data-ac-answer] :is(p,h1,h2,h3,h4):first-child { margin-top:0; }
+
+/* DSH's end reserve moves the message column at its own width. Its session
+   panel has priority when open. The composer owns the strip below this layer. */
+[data-conversation-content]:has(> .ac-chat-layer[data-docked]):not(:has([data-session-panel])) {
+  --dsh-chat-end-reserve:min(370px,var(--dsh-chat-end-reserve-max));
+}
+.ac-chat-layer { position:absolute; inset:0 0 auto; z-index:8; overflow:hidden; pointer-events:none;
+  font:14px/1.5 var(--dsw-font-family); color:var(--ac-ink); }
+.ac-chat-layer > * { pointer-events:auto; }
+.ac-chat-layer button { cursor:pointer; }
+.ac-chat-layer button:focus-visible { outline:2px solid var(--ac-link); }
+.ac-chat-layer > .ac-sidenote[data-side=true] { box-shadow:0 2px 8px #141c3012; }
+.ac-chat-layer .ac-note-body:empty { display:none; }
+.ac-chat-layer .ac-thread-answer { padding:4px 0; }
+.ac-chat-layer .ac-thread-head { width:100%; flex:none; }
+.ac-chat-layer .ac-thread-head .ac-thread-q { flex:1; }
+.ac-chat-layer .ac-thread-locate { margin-left:auto; }
+.ac-chat-layer .ac-thread + .ac-thread { border-top:1px solid var(--ac-line); }
+.ac-chat-layer .ac-note-body:has(.ac-thread + .ac-thread) { display:flex; flex-direction:column; }
+.ac-chat-layer .ac-note-body:has(.ac-thread + .ac-thread) .ac-thread { display:flex; flex-direction:column; min-height:min-content; }
+.ac-chat-layer .ac-note-body:has(.ac-thread + .ac-thread) .ac-thread:has(.ac-thread-answer) { min-height:92px; }
+.ac-chat-layer .ac-note-body:has(.ac-thread + .ac-thread) .ac-thread-answer { overflow:auto; }
+.ac-chat-layer .ac-note-copy > button { display:block; color:var(--ac-link); padding:5px 0; }
+.ac-chat-layer .ac-sidenote > footer { gap:0; padding:6px 4px; justify-content:space-evenly; }
+.ac-chat-layer .ac-sidenote > footer button { padding:4px 2px; }
+.ac-chat-layer .ac-sidenote > footer button:nth-child(3) { color:var(--ac-link); }
+.ac-chat-layer .ac-sidenote > footer button:first-child { color:var(--ac-secondary); margin-right:0; }

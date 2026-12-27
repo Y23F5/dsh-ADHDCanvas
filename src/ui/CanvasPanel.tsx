@@ -89,7 +89,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [articleId, articleAt] = useState<string>()
   const [book, keep] = useState<string>()
   const [pickedText, capture] = useState<Picked>()
-  const [nodeJump, centerNode] = useState<{ turn:string; article:string }>()
+  const [nodeJump, centerNode] = useState<{ turn:string; article:string } | undefined>(() =>
+    request?.turn && request.locateFrom ? {turn:request.turn, article:request.locateFrom} : undefined)
   const [articleJump, pointAt] = useState<Destination>()
   const [showVersion, versionAt] = useState<Extract['version']>()
   const [restoring, restore] = useState<Place>()
@@ -98,7 +99,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     return draft?.quote ? [{turn:draft.from,view:'reader',draft:draft.id,anchor:draft.quote,expanded:[]}] : []
   })
   const [jump, reveal] = useState<Anchor>()
-  const [reading, read] = useState(!!request?.turn && !request.draft)
+  const [reading, read] = useState(!!request?.turn && !request.draft && !request.locateFrom)
   const [newDraft, locateDraft] = useState(request?.draft)
   const focused = useCallback(() => locateDraft(undefined), [])
   const branches = useSyncExternalStore(canvas.branches.subscribe, canvas.branches.getSnapshot)
@@ -514,7 +515,7 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
       {!status.conflict && <Button size="sm" onClick={storage.retry}>重试</Button>}
     </div>}
     {error && <div role="alert">{error}</div>}
-    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.draft ?? request?.turn ?? request?.session ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
+    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.draft ?? request?.turn ?? request?.session ?? '') + ':' + (request?.locateFrom ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
       <div className="ac-empty"><IconHubOutlineRegular size={32} />
         <Button variant="primary" disabled={busy} onClick={() => void create()}>新建对话</Button>
       </div>}
