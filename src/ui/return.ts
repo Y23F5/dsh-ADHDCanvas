@@ -15,9 +15,9 @@ export type Place = {
 }
 
 function find(parent: HTMLElement, view: Place['view'], turn: string) {
-  const scope = view === 'original' ? '.ac-original .ac-document:not([hidden])' :
+  const scope = view === 'original' ? '.ac-reading-stage:not([hidden]) .ac-document, .ac-questions' :
     view === 'reader' ? '.ac-reader' : '.ac-card'
-  return [...parent.querySelectorAll<HTMLElement>(scope + ' [data-ac-answer]')]
+  return [...parent.querySelectorAll<HTMLElement>(':is(' + scope + ') [data-ac-answer]')]
     .find(el => el.dataset.acAnswer === turn)
 }
 

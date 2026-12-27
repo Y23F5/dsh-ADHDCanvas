@@ -51,7 +51,7 @@ export function bindMarks(root: HTMLElement, marks: Mark[], open: (mark: Mark, e
     .sort((a, b) => a.mark.text.length - b.mark.text.length)
   const clear = paint(hits.map(h => h.range).filter(r => r !== undefined), 'adhdcanvas')
   function click(e: MouseEvent) {
-    if (!window.getSelection()?.isCollapsed || (e.target as Element).closest('a,button,input,textarea')) return
+    if (e.defaultPrevented || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a,button,input,textarea')) return
     const hit = hits.find(({ range }) => range && Array.from(range.getClientRects()).some(rect =>
       e.clientX >= rect.left && e.clientX < rect.right && e.clientY >= rect.top && e.clientY < rect.bottom))
     if (hit) open(hit.mark, e)

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { ReadingMargin } from './ReadingMargin.tsx'
 import { ReadingRow } from './ReadingRow.tsx'
 import { Returned } from './Carry.tsx'
 import type { Extract, Destination } from '../core/extracts.ts'
@@ -11,6 +12,8 @@ import type { Canvas, Note } from '../dsh/board.ts'
 import { Answer, type AskBranch } from './Answer.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
 import { markText, rangeIn, reveal } from './ranges.ts'
+
+const none:Passage[] = []
 
 type Props = {
   canvas: Canvas
@@ -87,28 +90,30 @@ function useMargins(ref: RefObject<HTMLDivElement | null>, groups: Passage[], an
   },[ref,groups,answer])
 }
 
-function Question({ page, card }: { page: Props; card: Card }) {
+function Question({ page, card, expanded }: { page: Props; card: Card; expanded?:boolean }) {
   const { turn } = card
   const locate = () => page.locate(turn.id)
-  return <ReadingRow title={page.captions.get(turn.id) ?? '继续对话'} locate={locate}
+  return <ReadingRow expanded={expanded} title={page.captions.get(turn.id) ?? '继续对话'} locate={locate}
     hint={card.children.length ? card.children.length + ' 条后续' : undefined}>
     <ActivityLog steps={turn.activity} />
     <Article card={card} page={page} />
-    <Button size="sm" onClick={locate}>在画布中定位 ↗</Button>
+    {!expanded && <Button size="sm" onClick={locate}>在画布中定位 ↗</Button>}
   </ReadingRow>
 }
 
-function Section({ page, group, card, jump }: { page: Props; group: Passage; card: Card; jump?: (anchor:Anchor) => void }) {
-  return <section className="ac-passage">
+function Section({ page, group, card, jump, margin, missing }: {
+  page: Props; group: Passage; card: Card; jump?: (anchor:Anchor) => void; margin?:boolean; missing?:boolean
+}) {
+  return <section className="ac-passage" data-missing={missing || undefined}>
     <div className="ac-passage-box">
-      <div className="ac-passage-heading">
+      {!margin && <div className="ac-passage-heading">
         {group.anchor ? <button title={group.anchor.text} onClick={() => jump ? jump(group.anchor!) : page.readNode(card.turn.id,group.anchor)}>“{group.anchor.text}”</button>
           : <span>整轮追问</span>}
         <small className="ac-not-found">原句已变化</small>
-      </div>
-      {group.extracts.map(item => <Returned key={item.id} item={item} cards={page.cards} revised={page.revised}
+      </div>}
+      {group.extracts.map((item,i) => <Returned key={item.id} expanded={margin && !group.children.length && !i} item={item} cards={page.cards} revised={page.revised}
         open={page.readNode} locate={page.locate} detach={() => page.detach(item.id,{turn:card.turn.id,anchor:group.anchor!})} />)}
-      {group.children.map(id => <Question key={id} page={page} card={page.cards.get(id)!} />)}
+      {group.children.map((id,i) => <Question key={id} expanded={margin && !i} page={page} card={page.cards.get(id)!} />)}
       {group.waiting.map(note => <button key={note.id} className="ac-thread-q" onClick={() => page.askNote(note)}>
         <small>待问</small><b>{note.text || '从这句继续提问'}</b>
       </button>)}
@@ -116,18 +121,21 @@ function Section({ page, group, card, jump }: { page: Props; group: Passage; car
   </section>
 }
 
-function Article({ page, card }: { page: Props; card: Card }) {
+function Article({ page, card, main = false, jump }: { page: Props; card: Card; main?:boolean; jump?:Anchor }) {
   const { turn } = card
   const host = useRef<HTMLDivElement>(null)
   const groups = useMemo(() => passages(card,page.cards,page.notes,page.extracts),[card,page.cards,page.notes,page.extracts])
   const revised = page.revised[turn.id]?.revised
   const shown = revised ? { ...turn, answer: revised } : turn
-  useMargins(host, groups, shown.answer)
+  useMargins(host, main ? none : groups, shown.answer)
   return <div ref={host} className="ac-article" data-article={turn.id}>
     {revised && <small className="ac-subtle">核实修订版</small>}
     <Answer canvas={page.canvas} turn={shown} onAsk={page.ask} />
     {turn.error && <p role="alert">{turn.error}</p>}
-    {groups.map(group => <Section page={page} group={group} card={card}
+    {main ? <ReadingMargin host={host} canvas={page.canvas} turn={shown} groups={groups} jump={jump}
+      captions={page.captions} cards={page.cards} revised={page.revised} ask={page.ask} locate={page.locate}
+      section={(group, margin, missing) => <Section page={page} group={group} card={card} margin={margin} missing={missing} />}
+    /> : groups.map(group => <Section page={page} group={group} card={card}
       key={group.anchor ? group.anchor.offset + ':' + group.anchor.text : 'whole'} />)}
   </div>
 }
@@ -166,11 +174,13 @@ export function Original(page: Props) {
         {only ? '显示完整原文' : '只看我问过的地方'}
       </button>
     </nav>
-    <div ref={area} hidden={only} key={article.turn.id} className="ac-document">
-      <div className="ac-paper">
-        <h2>{captions.get(article.turn.id)}</h2>
-        <ActivityLog steps={article.turn.activity} />
-        <Article page={page} card={article} />
+    <div hidden={only} key={article.turn.id} className="ac-reading-stage">
+      <div ref={area} className="ac-document ac-reading">
+        <div className="ac-paper">
+          <h2>{captions.get(article.turn.id)}</h2>
+          <ActivityLog steps={article.turn.activity} />
+          <Article page={page} card={article} main jump={jump} />
+        </div>
       </div>
     </div>
     {only && <div key={'focus:' + article.turn.id} className="ac-document ac-questions">

@@ -158,8 +158,8 @@ export function Carry(props:Options) {
   </Modal>
 }
 
-export function Returned({item,cards,open,locate,detach,revised}: {
-  item:Extract;cards:Map<string,Card>;open:(id:string,anchor?:Anchor,version?:Extract['version'])=>void
+export function Returned({item,cards,open,locate,detach,revised,expanded}: {
+  expanded?:boolean;item:Extract;cards:Map<string,Card>;open:(id:string,anchor?:Anchor,version?:Extract['version'])=>void
   locate:(id:string)=>void;detach:()=>void;revised:Record<string, Review>
 }) {
   const [confirm,ask] = useState(false)
@@ -170,7 +170,7 @@ export function Returned({item,cards,open,locate,detach,revised}: {
     (item.reviewId !== undefined && item.reviewId !== review?.ref?.id)
   const current = !changed && source && (original ? source.turn.answer : review?.revised)
   const model = item.model || (current && (original ? source?.turn.model : review?.report?.model))
-  return <ReadingRow badge="带回" title={item.question || item.source.anchor.text}
+  return <ReadingRow badge="带回" expanded={expanded} title={item.question || item.source.anchor.text}
     hint={source ? '第 ' + source.turn.number + ' 轮' : '来源暂不可用'}
     locate={source ? () => locate(item.source.turn) : undefined}>
     <div className="ac-returned">

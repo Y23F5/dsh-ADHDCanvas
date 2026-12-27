@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 
 type Props = {
+  expanded?: boolean
   title: string
   badge?: string
   hint?: string
@@ -8,8 +9,8 @@ type Props = {
   children: ReactNode
 }
 
-export function ReadingRow({ title, badge, hint, locate, children }: Props) {
-  const [open, show] = useState(false)
+export function ReadingRow({ title, badge, hint, locate, children, expanded }: Props) {
+  const [open, show] = useState(!!expanded)
   const id = useId()
   const jump = open && locate
   return <div className="ac-thread">
@@ -23,7 +24,7 @@ export function ReadingRow({ title, badge, hint, locate, children }: Props) {
         onClick={jump || (() => show(!open))}>
         {badge && <small>{badge}</small>}
         <b>{title}</b>
-        {jump ? <small className="ac-thread-locate">在画布中定位 ↗</small> : hint && <small>{hint}</small>}
+        {jump ? <small className="ac-thread-locate"><span>在画布中定位 </span>↗</small> : hint && <small>{hint}</small>}
       </button>
     </div>
     {open && <div id={id} className="ac-thread-answer">{children}</div>}
