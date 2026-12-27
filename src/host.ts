@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-storage-domain'
+import { registerSuggestions } from './dsh/suggestHost.ts'
 import { z } from 'zod'
 import { canvasPath, keyOf } from './dsh/data.ts'
 
@@ -52,6 +53,7 @@ function key(entry: z.infer<typeof change>['entry']) {
 }
 
 export async function apply(ctx: Context) {
+  registerSuggestions(ctx)
   const domain = await ctx.storageDomain.open({
     name: 'adhdcanvas', version: 1, layout: 'per-record', tables: { entries: { valueSchema: snapshot } },
   })

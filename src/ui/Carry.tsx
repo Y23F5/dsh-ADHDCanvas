@@ -1,4 +1,7 @@
-import { createContext, useContext, useState } from 'react'
+import type { Host, SessionId } from '../dsh/contract.ts'
+import { prepareSuggestion, type Suggestion } from '../core/suggest.ts'
+import { suggest } from '../dsh/suggest.ts'
+import { createContext, useEffect, useRef, useContext, useState } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { callsOf, subject } from '../core/activity.ts'
 import { destinations, type Destination, type Extract } from '../core/extracts.ts'
@@ -24,6 +27,7 @@ export function CarryAction({turn,anchor,version,consume}: {
 }
 
 type Options = {
+  host:Host
   picked: Picked
   cards: Map<string,Card>
   captions: Map<string,string>
@@ -41,24 +45,60 @@ function choices({cards,picked,notes,marks,root,captions}:Options) {
     ({dest,id:'q'+(index+1),number:cards.get(dest.turn)!.turn.number}))
   const tools = turns.flatMap(({turn},i) => [...callsOf(turn.activity)].filter(call=>call.status==='done' && call.output?.trim())
     .map((call,j)=>({call,turn,id:'r'+(i+1)+'t'+(j+1)})))
-  return {targets,tools,turns, question:captions.get(picked.turn) ?? ''}
+  const prepared = prepareSuggestion({
+    excerpt:picked.anchor.text,
+    path:turns.map(({turn},i)=>({id:'r'+(i+1),question:captions.get(turn.id) ?? '',answer:turn.answer})),
+    targets:targets.map(({dest,id})=>({id,text:dest.anchor.text})),
+    tools:tools.map(({id,call})=>({id,name:call.name,input:call.input,output:call.output!})),
+  })
+  return {targets,tools,prepared,question:captions.get(picked.turn) ?? ''}
 }
 
 export function Carry(props:Options) {
   const {picked,close,save,cards} = props
-  const [{ targets,tools,question }] = useState(() => choices(props))
+  const [{ targets,tools,question,prepared }] = useState(() => choices(props))
   const [chosen, choose] = useState<string[]>(targets[0] ? [targets[0].id] : [])
   const [checked, check] = useState<string[]>([])
   const turn = cards.get(picked.turn)?.turn
+  const job = useRef<AbortController | undefined>(undefined)
+  const [busy, wait] = useState(false)
+  const [error, report] = useState('')
+  const [advice, recommend] = useState<Suggestion>()
+  const [applied, apply] = useState(false)
+  useEffect(()=>() => job.current?.abort(),[])
+  function stop() { job.current?.abort(); job.current = undefined; wait(false) }
+  async function request() {
+    if (!turn || job.current) return
+    const task = new AbortController()
+    job.current = task
+    wait(true)
+    report('')
+    try {
+      const result = await suggest(props.host,turn.session as SessionId,prepared,task.signal)
+      if (!task.signal.aborted) recommend(result)
+    } catch(e) {
+      if (!task.signal.aborted) report(e instanceof Error ? e.message : String(e))
+    } finally {
+      if (job.current === task) stop()
+    }
+  }
+  function useRecommendation() {
+    if (!advice) return
+    if (advice.targets.length) choose(advice.targets)
+    check(prev => [...new Set([...prev,...advice.evidence.map(e=>e.id)])])
+    apply(true)
+  }
   const toggle = (list:string[],key:string) => list.includes(key) ? list.filter(k=>k!==key) : [...list,key]
   function submit() {
     const selected = targets.filter(t => chosen.includes(t.id)).map(t => t.dest)
     if (!turn || !selected.length) return
     save({
       id:crypto.randomUUID(), question, source:{turn:picked.turn,anchor:picked.anchor}, version:picked.version,
-      model:turn.model, targets:selected, evidence:tools.filter(t=>checked.includes(t.id)).map(t => ({
-        turn:t.turn.id,call:t.call.id,name:t.call.name,
-      })),
+      model:turn.model, targets:selected, evidence:tools.filter(t=>checked.includes(t.id)).flatMap(t => {
+        const link = {turn:t.turn.id,call:t.call.id,name:t.call.name}
+        const clips = advice?.evidence.filter(e=>e.id===t.id) ?? []
+        return applied && clips.length ? clips.map(e=>({...link,excerpt:e.excerpt})) : [link]
+      }),
     })
   }
   return <Modal open title="带回原文" closeLabel="关闭" onClose={close} footer={<>
@@ -69,16 +109,38 @@ export function Carry(props:Options) {
   </>}>
     <div className="ac-carry">
       <blockquote>{picked.anchor.text}</blockquote>
+      {!!targets.length && <div className="ac-suggest">
+        {!advice && <>
+          <Button size="sm" disabled={!turn} onClick={busy ? stop : request}>{busy ? '停止查找' : '帮我找依据'}</Button>
+          <small>当前 DSH 模型 · 1 次请求</small>
+          <details><summary>查看将发送的 {prepared.path.length} 轮问答、{prepared.targets.length} 处选文和 {prepared.tools.length} 条工具记录
+            {prepared.truncated && '（有截取）'}</summary>
+            <small>材料约 {prepared.prompt.length} 字符 · 输出上限 2048 tokens</small>
+            <pre>{JSON.stringify(JSON.parse(prepared.prompt),null,2)}</pre>
+          </details>
+          {busy && <p role="status">正在回看对话和工具返回…</p>}
+          {error && <p role="alert">{error}</p>}
+        </>}
+        {advice && <div role="status">
+          <strong>模型建议</strong>
+          <p>{advice.reason}</p>
+          {advice.evidence.map(e => <blockquote key={e.id+e.excerpt}>
+            <small>{tools.find(t=>t.id===e.id)?.call.name}</small>{e.excerpt}
+          </blockquote>)}
+          {(!!advice.targets.length || !!advice.evidence.length) &&
+            <Button size="sm" disabled={applied} onClick={useRecommendation}>{applied ? '已采用 · 可调整' : '采用建议'}</Button>}
+        </div>}
+      </div>}
       <h4>放在哪些原句旁？</h4>
       {!targets.length && <p>上文还没有选句。在来源回答划线后可以放回这里。</p>}
       {targets.map(({id,dest,number}) => <label key={id}>
         <input type="checkbox" checked={chosen.includes(id)} onChange={()=>choose(toggle(chosen,id))}/>
-        <span><small>第 {number} 轮</small>{dest.anchor.text}</span>
+        <span><small>第 {number} 轮</small>{dest.anchor.text}{advice?.targets.includes(id) && <small> · 推荐</small>}</span>
       </label>)}
-      {!!tools.length && <details><summary>关联工具记录 · 已选 {checked.length} / {tools.length}</summary>
+      {!!tools.length && <details key={applied?'chosen':'tools'} open={applied && checked.length>0}><summary>关联工具记录 · 已选 {checked.length} / {tools.length}</summary>
         {tools.map(({id,call,turn}) => <section key={id}>
           <label><input type="checkbox" checked={checked.includes(id)} onChange={()=>check(toggle(checked,id))}/>
-            <span><small>第 {turn.number} 轮</small>{call.name} · {subject(call.input)}</span>
+            <span><small>第 {turn.number} 轮</small>{call.name} · {subject(call.input)}{advice?.evidence.some(e=>e.id===id) && <small> · 推荐</small>}</span>
           </label>
           <details><summary>查看返回</summary><pre>{call.output}</pre></details>
         </section>)}
@@ -110,7 +172,7 @@ export function Returned({item,cards,open,detach,revised}: {
       {item.evidence.map(ev=>{
         const turn = cards.get(ev.turn)?.turn
         const call = turn && [...callsOf(turn.activity)].find(c=>c.id===ev.call && c.name===ev.name)
-        return <details className="ac-log" key={ev.turn + ':' + ev.call}>
+        return <details className="ac-log" key={ev.turn + ':' + ev.call + ':' + ev.excerpt}>
           <summary>{ev.name} · {call ? subject(call.input) || '工具返回' : '记录暂不可用'}</summary>
           {ev.excerpt && <blockquote>{ev.excerpt}</blockquote>}
           {call && <pre>{call.output}</pre>}

@@ -60,3 +60,8 @@
 .ac-return-meta > button:first-of-type { margin-left:auto; }
 .ac-return-meta blockquote { border-inline-start:2px solid var(--ac-link); padding-inline-start:8px; margin:6px; }
 .ac-document .ac-returned .ac-origin { font-size:12px; }
+.ac-suggest { border-block:1px solid var(--dsw-alias-border-l2); padding:10px 0; }
+.ac-suggest > small { margin-left:8px; }
+.ac-suggest details { margin:6px 0 0; font-size:12px; }
+.ac-suggest p { margin:6px 0; }
+.ac-carry [role=alert] { color:var(--dsw-alias-state-error-primary); }
