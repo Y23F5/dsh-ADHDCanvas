@@ -1,4 +1,5 @@
 import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Source } from './Source.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
 import type { ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
@@ -33,6 +34,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
       <Button size="sm" aria-label="收起阅读区" onClick={close}><IconCloseOutlineRegular /></Button>
     </div>
     <div className="ac-document" key={turn.id}>
+      <Source canvas={canvas} turn={turn} />
       {quote && <button className="ac-source" title="返回原句" disabled={!previous}
         onClick={() => previous && select(previous.id, quote)}>↖ {quote.text}</button>}
       {question.notes?.map((text, i) => <div key={i} className="ac-sent-note"><span>备注</span>{text}</div>)}

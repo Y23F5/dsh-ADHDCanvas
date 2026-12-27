@@ -1,3 +1,4 @@
+import { createSources } from './integration.ts'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { createReviews } from './reviews.ts'
@@ -94,7 +95,7 @@ export function createCanvas(host: Host, panel: MainPanelId) {
     open({ session })
   }
 
-  return { host, storage, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
+  return { host, storage, sources: createSources(), reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
     branches, branch, updateBranch, closeBranch, submitted, sending, rootOf, remember, createInWorkspace }
 }
 

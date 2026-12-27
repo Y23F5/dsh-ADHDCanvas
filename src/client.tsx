@@ -4,6 +4,7 @@ import { Button, IconHubOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-
 import base from '@xyflow/react/dist/base.css'
 import css from './ui/canvas.css'
 import { createCanvas } from './dsh/board.ts'
+import { pluginAPI } from './dsh/integration.ts'
 import { registerChatActions } from './ui/ChatActions.tsx'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
 import { Annotations } from './ui/Annotations.tsx'
@@ -14,6 +15,7 @@ const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {
   const canvas = createCanvas(ctx, panel)
+  ctx.provide('adhdCanvas', pluginAPI(canvas))
   ctx.effect(canvas.storage.start, 'Canvas storage')
   ctx.effect(() => canvas.reviews.dispose, 'Canvas checks')
   ctx.effect(() => {

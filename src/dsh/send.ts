@@ -83,6 +83,7 @@ export async function submit(canvas: Canvas, action: Submission) {
       : await canvas.createInWorkspace(source)
     await prompt(canvas.host, target, question, { model })
     canvas.remember({ root: canvas.rootOf(source), session: target, from: turn.id, sourceSeq: turn.startSeq, cut, version, quote })
+    canvas.sources.provider.getSnapshot()?.fork({ session: source, turn: turn.number, seq: turn.startSeq }, target)
   }
   canvas.submitted.set(target, { after, text: question })
   canvas.reviews.watch(target, after, question)

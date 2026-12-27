@@ -213,3 +213,8 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-correction { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ac-secondary); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ac-correction > span { max-height: 90px; overflow: auto; }
 .ac-document > .ac-correction { justify-content: flex-end; margin-bottom: 8px; }
+.ac-origins { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; color:var(--ac-secondary); }
+.ac-panel .ac-origin { font:inherit; font-size:12px; border:0; background:transparent; color:var(--ac-link); padding:0; cursor:pointer; }
+.ac-panel .ac-origin:hover { text-decoration:underline; }
+.ac-meta .ac-origin { white-space:nowrap; flex-shrink:0; }
+.ac-meta > span:first-child { white-space:nowrap; }

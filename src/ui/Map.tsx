@@ -8,6 +8,7 @@ import {
   IconBranchOutlineRegular, IconPinOutlineRegular, IconWorkspaceTreeOutlineRegular, IconLayersOutlineRegular,
   IconChevronUpOutlineRegular, IconEyeOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Source } from './Source.tsx'
 import { NoteContext, Sticky, type NoteNode } from './Notes.tsx'
 import { canFollow, draftSize, noteSize, placeNotes, type Size, type VisibleCard, type Point } from '../core/graph.ts'
 import { BranchEditor, type BranchNode } from './Branch.tsx'
@@ -70,6 +71,7 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
       <span>{branch && !version ? '分支 · ' : ''}第 {turn.number} 轮{version}</span>
+      <Source canvas={actions.canvas} turn={turn} compact />
       <span data-state={turn.state}>{states[turn.state] || (reviewed ? '已复核修订' : marked ? marked + ' 处划线' : turn.model)}</span>
     </div>
     <strong>{preview(question) || '继续对话'}</strong>
