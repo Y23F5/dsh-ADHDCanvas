@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Context } from '@deepseek-ai/cordis'
+import { AuxiliaryModel } from '@deepseek-ai/dsh-auxiliary-model'
 import { registerReviewSessions } from '../src/dsh/reviewHost.ts'
 import { reviewPath } from '../src/dsh/data.ts'
+
+const primary = { provider: 'chat', model: 'primary' }
 
 function harness(forkSession, services = {}) {
   let route
   const ctx = {
-    inject(keys, start) { start(ctx) },
+    inject(keys, start) { if (!keys.includes('auxiliaryModel')) start(ctx) },
     effect(start) { start() },
     connection: { fetch: { register(handler) { route = handler } } },
     sessionController: { forkSession },
@@ -16,7 +20,7 @@ function harness(forkSession, services = {}) {
   assert.equal(route.path, reviewPath)
   assert.deepEqual(route.methods, ['POST'])
   return data => route.fetch(new Request('http://localhost' + route.path, {
-    method: 'POST', body: JSON.stringify(data),
+    method: 'POST', body: JSON.stringify({ primary, ...data }),
   }))
 }
 
@@ -43,7 +47,9 @@ test('read-only is checked on the unpublished child, including hosts without a n
   let mode = 'read-only'
   const post = harness(async (id, plan) => {
     const { afterPresetMount } = await plan({ header: { id } })
-    await afterPresetMount({}, { session: child })
+    await afterPresetMount({}, { session: child, model: { select(route) {
+      assert.equal(route.model, primary.model)
+    } } })
     return { sessionId: 'review' }
   }, {
     permissionPresets: presets, sandboxPolicy: { resolve: () => ({ mode }) },
@@ -67,4 +73,51 @@ test('invalid cuts and caller-supplied fork metadata never reach the host', asyn
     assert.equal((await post({ sessionId: 's', ...payload })).status, 400)
   }
   assert.equal(calls, 0)
+})
+
+test('DSH resolves a live task preference for the review Agent without changing chat defaults or streaming outside the Agent', async t => {
+  const ctx = new Context()
+  let route, preference = {}
+  const selections = []
+  const shared = { provider: 'other', model: 'shared' }
+  const child = { session: {}, model: { select(value) { selections.push(value) } } }
+  const services = {
+    llm: { async prepareCall(route, signal, configure) {
+      signal.throwIfAborted()
+      const controls = configure({}, { reasoning: { efforts: [{ id: 'high' }] } })
+      return { config: { ...route, ...controls }, adapterDefaults: {} }
+    } },
+    sessionController: { async forkSession(id, plan) {
+      const { afterPresetMount } = await plan({ header: { id } })
+      await afterPresetMount({}, child)
+      return { sessionId: 'review' }
+    } },
+    permissionPresets: { names: ['read-only'], resolve: () => ({ sandbox: 'read-only' }), set() {} },
+    sandboxPolicy: { resolve: () => ({ mode: 'read-only' }) }, approval: {},
+    connection: { fetch: { register(handler) { route = handler; return () => {} } } },
+  }
+  for (const [name, service] of Object.entries(services)) ctx.provide(name, service)
+  const models = ctx.plugin(AuxiliaryModel, { model: shared, reasoningEffort: 'high' })
+  await models.await()
+  const plugin = ctx.plugin({ name: 'adhdcanvas', inject: ['connection'], apply: registerReviewSessions })
+  await plugin.await()
+  t.after(async () => { await plugin.dispose(); await models.dispose() })
+  const [task] = ctx.auxiliaryModel.list()
+  assert.equal(task.settingsNs, 'auxiliary-model-adhdcanvas-review')
+  const unregister = ctx.auxiliaryModel.registerPreference(task.id, () => preference)
+  t.after(unregister)
+  const run = () => route.fetch(new Request('http://localhost' + route.path, {
+    method: 'POST', body: JSON.stringify({ sessionId: 's', atSeq: 2, primary }),
+  }))
+  assert.equal((await run()).status, 200)
+  assert.equal(selections[0].model, primary.model)
+  preference = { model: 'auxiliary' }
+  assert.equal((await run()).status, 200)
+  assert.deepEqual(selections[1], { ...shared, reasoningEffort: 'high' })
+  preference = { model: { provider: 'custom', model: 'fixed' }, reasoningEffort: 'high' }
+  assert.equal((await run()).status, 200)
+  assert.deepEqual(selections[2], { ...preference.model, reasoningEffort: 'high' })
+  preference.reasoningEffort = 'unsupported'
+  assert.equal((await run()).status, 422)
+  assert.equal(selections.length, 3)
 })

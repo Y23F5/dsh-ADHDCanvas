@@ -10,7 +10,7 @@ import type { Anchor } from '../core/quote.ts'
 export function ReviewSwitch({ canvas }: { canvas: Canvas }) {
   const { enabled, toggle } = canvas.reviews
   const checked = useSyncExternalStore(enabled.subscribe, enabled.getSnapshot)
-  return <Tooltip portal side="bottom" label="画布新回答完成后，使用 DSH 只读侧会话核实。有依据的修正再复核一次，会增加模型用量。">
+  return <Tooltip portal side="bottom" label="画布新回答完成后，使用 DSH 只读侧会话核实。有依据的修正再复核一次，会增加模型用量。核实模型可在插件设置中单独选择，可能向其他提供方发送会话内容。">
     <div className="ac-check-switch">
       <span>答案核实</span>
       <Switch checked={checked} onChange={toggle} label="答案核实" />
@@ -56,7 +56,7 @@ export function ReviewedAnswer({ canvas, turn, jump, onAsk, version }: { version
             {item.excerpt}<cite>{item.source}</cite>
           </blockquote>)}
         </>}
-        {review.report && <><strong>独立核实</strong><ActivityLog steps={review.report.activity} /></>}
+        {review.report && <><strong>独立核实{review.report.model && ' · ' + review.report.model}</strong><ActivityLog steps={review.report.activity} /></>}
         {review.check && <><strong>局部复核</strong><ActivityLog steps={review.check.activity} /></>}
         {ref && <Button size="sm" onClick={() => host.uiWorkspace.openSession(ref.id)}>在 DSH 查看完整记录</Button>}
       </details>
@@ -72,7 +72,7 @@ export function ReviewAction({ canvas, turn }: { canvas: Canvas; turn: Turn }) {
   const ref = useSyncExternalStore(reviews.records.subscribe, reviews.records.getSnapshot)[turn.id]
   if (!turn.answer || turn.state !== 'done' || turn.endSeq === undefined || review?.live ||
     review?.phase === 'done' || (!review && ref)) return null
-  return <Tooltip portal side="top" label="用当前模型在 DSH 单独核实这条回答">
+  return <Tooltip portal side="top" label="用 DSH 插件设置中的核实模型在只读侧会话中检查，默认为当前对话模型。选用其他提供方时会向其发送会话内容。">
     <Button size="sm" onClick={() => void reviews.start(turn)}>{review ? '重试核实' : '核实这条回答'}</Button>
   </Tooltip>
 }

@@ -96,9 +96,10 @@ export function createReviews(host: Host, storage: Storage) {
       signal.throwIfAborted()
       const response = await requestCanvas(reviewPath, {
         method: 'POST', headers: { 'content-type': 'application/json' }, signal,
-        body: JSON.stringify({ sessionId: source, atSeq: cut }),
+        body: JSON.stringify({ sessionId: source, atSeq: cut, primary: model ?? undefined }),
       })
-      if (!response.ok) throw Error('DSH 无法创建核实侧会话')
+      if (response.status === 422) throw Error('请检查 Canvas 插件设置中「答案核实」的模型和推理等级')
+      if (!response.ok) throw Error('DSH 无法创建只读核实侧会话')
       const { sessionId: id } = await response.json() as { sessionId: SessionId }
       if (!id || id === source) throw Error('DSH 未返回独立的核实会话')
       ref = { id, cut, phase: 'preparing', sourceEnd: turn.endSeq }
@@ -107,14 +108,14 @@ export function createReviews(host: Host, storage: Storage) {
       if (!host.sessions.list.getSnapshot().byId[id]) await host.sessions.refresh()
       signal.throwIfAborted()
       set('auditing')
-      await prompt(host, id, auditPrompt(turn.question, turn.answer), { model, signal })
+      await prompt(host, id, auditPrompt(turn.question, turn.answer), { signal })
       const [report] = await reviewLane(host, ref, signal, publish)
       if (!report || report.state !== 'done') throw Error(report?.error || '核实已中断')
       const result = evaluate(turn.answer, report)
       if (result.status === 'candidate') {
         signal.throwIfAborted()
         set('checking')
-        await prompt(host, id, checkPrompt(result.edits), { model, signal })
+        await prompt(host, id, checkPrompt(result.edits), { signal })
         const [, check] = await reviewLane(host, ref, signal, publish)
         if (!check || check.state !== 'done') throw Error(check?.error || '复核已中断')
       }
