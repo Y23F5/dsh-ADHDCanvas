@@ -105,9 +105,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const markings = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)
   const reviews = useSyncExternalStore(canvas.reviews.state.subscribe, canvas.reviews.state.getSnapshot)
   const turns = useMemo(() => [...cards.values()].map(c => ({
-    ...c.turn, question: title(c),
+    ...c.turn, question: [prefs.titles?.[c.turn.id],title(c)].filter(Boolean).join(' · '),
     answer: reviews[c.turn.id]?.revised ?? c.turn.answer,
-  })), [cards, reviews])
+  })), [cards, reviews, prefs.titles])
   useEffect(() => {
     for (const { turn } of cards.values()) canvas.reviews.load(turn)
   }, [canvas, cards])
@@ -147,6 +147,13 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       }
     }
   }, [branches, histories, root, canvas, store, active?.id, reading])
+  const rename = useCallback((id: string, text: string) => {
+    const p = store.getSnapshot()
+    const titles = { ...p.titles }
+    if (text.trim()) titles[id] = text.trim().slice(0,80)
+    else delete titles[id]
+    store.set({ ...p, titles })
+  },[store])
   const expand = useCallback((id: TurnId, next?: Size) => {
     const current = store.getSnapshot()
     const sizes = { ...current.sizes }
@@ -275,7 +282,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
-      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
@@ -306,7 +313,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
             anchor={<Button size="sm" aria-label="固定节点列表" onClick={() => openPins(!pinsOpen)}>
               <IconPinOutlineRegular />{pins.length}
             </Button>}
-            items={pins.map(id => ({ id, label: cards.has(id) ? preview(title(cards.get(id)!)).slice(0, 40) : '载入中…',
+            items={pins.map(id => ({ id, label: cards.has(id) ? (prefs.titles?.[id] || preview(title(cards.get(id)!))).slice(0, 40) : '载入中…',
               disabled: !cards.has(id) }))}
             onSelect={id => { select(id); openPins(false) }} />}
         </div>}

@@ -231,3 +231,9 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-panel .ac-pending-quote { color:var(--ac-link); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; border:0; background:transparent; cursor:pointer; font-size:13px; }
 .ac-popup { left:50% !important; max-width:100%; flex-wrap:wrap; border-radius:14px; justify-content:center; }
 .ac-mark-popup { max-width:min(460px,95vw); }
+.ac-card .ac-rename { right:74px; font-size:15px; cursor:pointer; }
+.ac-title-input { width:100%; border:1px solid var(--ac-link); color:var(--ac-ink); padding:4px; border-radius:6px; background:var(--ac-bg); font:inherit; box-sizing:border-box; }
+.ac-card[data-density=mid]:not([data-expanded]) > strong { font-size:17px; }
+.ac-card[data-density=mid] > p { font-size:14px; margin-top:5px; }
+.ac-card[data-density=far]:not([data-expanded]) .ac-meta { overflow:hidden; }
+.ac-meta > span:first-child { overflow:hidden; text-overflow:ellipsis; }

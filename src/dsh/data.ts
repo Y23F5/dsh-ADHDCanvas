@@ -6,6 +6,7 @@ import type { SessionId } from './contract.ts'
 export const canvasPath = '/api/adhdcanvas/state'
 export type Note = { id: string; from?: TurnId; quote?: Mark; text: string }
 export type Preferences = {
+  titles?: Record<TurnId,string>
   inputs?: Record<TurnId, TurnId[]>
   quotes?: Record<TurnId, Anchor>
   notes?: Note[]

@@ -1,4 +1,4 @@
-import { createContext, memo, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useState, createContext, memo, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Background, Handle, NodeResizeControl, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow,
   useStore, type Edge, type Node, type NodeProps,
@@ -21,6 +21,8 @@ import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
 type NodeData = {
   turn: Turn
+  short?: string
+  excerpt?: string
   rank: number
   question: string
   version: string
@@ -34,8 +36,10 @@ type NodeData = {
 }
 type TurnNode = Node<NodeData, 'turn'>
 type MapNode = TurnNode | NoteNode | BranchNode
-const Actions = createContext<Pick<MapProps, 'fold' | 'pin' | 'canvas' | 'expand' | 'select' | 'branch'> | null>(null)
+const Actions = createContext<Pick<MapProps, 'rename' | 'fold' | 'pin' | 'canvas' | 'expand' | 'select' | 'branch'> | null>(null)
 type MapProps = {
+  titles?: Record<string,string>
+  rename: (id: string, text: string) => void
   inputs?: Record<string,string[]>
   picked: string[]
   toggle: (id: string) => void
@@ -69,16 +73,29 @@ const states = { running: '生成中', stopped: '已停止', error: '生成失�
 const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>) {
   const { turn, question, version, hidden, pinned, marked, reviewed, branch } = data
   const actions = useContext(Actions)!
-  const small = useStore(s => s.transform[2] < .56)
+  const density = useStore(s => s.transform[2] < .56 ? 'far' : s.transform[2] < .9 ? 'mid' : 'near')
+  const small = density === 'far'
+  const [title, set] = useState<string>()
+  const label = data.short || preview(question) || '继续对话'
   const full = data.expanded
-  return <div className="ac-card" data-rank={data.rank || undefined} data-active={selected || undefined} data-compact={(small && !full) || undefined} data-expanded={full || undefined}>
+  return <div className="ac-card" data-density={density} data-rank={data.rank || undefined} data-active={selected || undefined} data-compact={(small && !full) || undefined} data-expanded={full || undefined}>
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
       <span>{branch && !version ? '分支 · ' : ''}第 {turn.number} 轮{version}</span>
       <Source canvas={actions.canvas} turn={turn} compact />
       <span data-state={turn.state}>{states[turn.state] || (reviewed ? '已复核修订' : marked ? marked + ' 处划线' : turn.model)}</span>
     </div>
-    <strong>{preview(question) || '继续对话'}</strong>
+    {title === undefined ? <strong title={question}>{label}</strong> :
+      <input autoFocus maxLength={80} value={title} placeholder="留空恢复原提问" aria-label="节点短标题"
+        className="ac-title-input nodrag nopan" onClick={e => e.stopPropagation()} onChange={e => set(e.target.value)}
+        onKeyDown={e => {
+          e.stopPropagation()
+          if (e.nativeEvent.isComposing) return
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') set(undefined)
+        }} onBlur={() => { actions.rename(turn.id,title); set(undefined) }} />}
+    <button type="button" className="ac-rename ac-pin-node nodrag nopan" title="修改短标题" aria-label="修改短标题"
+      onClick={e => { e.stopPropagation(); set(data.short ?? '') }}>✎</button>
     {full ? <>
       <div className="ac-document ac-inline nodrag nopan nowheel" onClick={e => e.stopPropagation()}>
         <ActivityLog steps={turn.activity} />
@@ -99,7 +116,8 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
       <NodeResizeControl position="bottom-right" minWidth={320} minHeight={270} maxWidth={980} maxHeight={1100}
         onResizeEnd={(_, size) => actions.expand(turn.id, { width: size.width, height: size.height })}
         className="ac-resize" />
-    </> : <p>{preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>}
+    </> : !small && <p>{density === 'mid' && data.excerpt ? '“' + preview(data.excerpt) + '”'
+      : preview(reviewed || turn.answer || turn.error || states[turn.state])}</p>}
     <button type="button" className="ac-expand-node nodrag nopan" aria-label={data.expanded ? '收起卡片' : '原地展开'}
       title={data.expanded ? '收起卡片' : '原地展开'} aria-pressed={data.expanded}
       onClick={e => { e.stopPropagation(); actions.expand(turn.id) }}>
@@ -130,7 +148,7 @@ function revealAxis(start: number, size: number, min: number, max: number) {
   return Math.min(0, max - start - size)
 }
 
-function View({ inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
+function View({ titles, inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
   canvas, drafts, newDraft, focused }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
@@ -150,7 +168,7 @@ function View({ inputs, picked, toggle, cards, notes, editing, active, select, p
     id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
     ariaLabel: '连接到第 ' + card.turn.number + ' 轮',
     className: card.onPath ? 'ac-line-active' : '',
-  }] : []).concat(notes.flatMap(n => n.from && cards.some(c => c.turn.id === n.from)
+  }] : []).concat(notes.flatMap(n => n.from && ids.has(n.from)
     ? [{ id: n.id, source: n.from, target: n.id, className: 'ac-note-line', style: { strokeDasharray: '3 5' }, ariaLabel: '便签来源' }]
     : [])).concat(drafts.map(d => ({ id: d.id, source: d.from, target: d.id, className: 'ac-line-active',
       style: { strokeDasharray: '6 5' }, ariaLabel: '分支提问来源' })))]
@@ -165,7 +183,7 @@ function View({ inputs, picked, toggle, cards, notes, editing, active, select, p
         const prev = item?.type === 'turn' ? item : undefined
         const point = focus ? position : positions[turn.id] ?? position
         const selected = active === turn.id
-        const data: NodeData = { rank:picked.indexOf(turn.id)+1, turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
+        const data: NodeData = { short:titles?.[turn.id], excerpt:markings[turn.id]?.find(m => m.underline !== false)?.text, rank:picked.indexOf(turn.id)+1, turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
           pinned: pins.includes(turn.id), marked: markings[turn.id]?.filter(m => m.underline !== false).length ?? 0, reviewed: reviewed[turn.id]?.revised }
         if (prev?.resizing) return prev
         if (prev && prev.width === size.width && prev.height === size.height && prev.selected === selected && (Object.keys(data) as (keyof NodeData)[]).every(k => prev.data[k] === data[k]) &&
@@ -209,7 +227,7 @@ function View({ inputs, picked, toggle, cards, notes, editing, active, select, p
       }
       return previous.length === result.length && result.every((item, i) => item === previous[i]) ? previous : result
     })
-  }, [setNodes, cards, picked, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
+  }, [setNodes, titles, cards, picked, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
   const center = useCallback((animated: boolean) => {
     const node = active ? flow.getNode(active) : undefined
     if (!node) return
@@ -315,14 +333,14 @@ function Zoom() {
 
 // Keep event handlers current without invalidating every visible card on each token.
 export function CanvasMap(props: MapProps) {
-  const { canvas, expand, pin, update } = props
+  const { canvas, expand, pin, update, rename } = props
   const handlers = useRef(props)
   useLayoutEffect(() => { handlers.current = props }, [props])
   const select = useCallback((id: TurnId, anchor?: Mark) => handlers.current.select(id, anchor), [])
   const fold = useCallback((id: TurnId) => handlers.current.fold(id), [])
   const ask = useCallback((note: Note) => handlers.current.ask(note), [])
   const branch = useCallback<AskBranch>((...args) => handlers.current.branch(...args), [])
-  const actions = useMemo(() => ({ canvas, expand, fold, pin, select, branch }), [canvas, expand, fold, pin, select, branch])
+  const actions = useMemo(() => ({ canvas, expand, fold, pin, select, branch, rename }), [canvas, expand, fold, pin, select, branch, rename])
   const tools = useMemo(() => ({ update, ask, select }), [update, ask, select])
   return <Actions.Provider value={actions}><NoteContext.Provider value={tools}>
     <ReactFlowProvider><View {...props} /></ReactFlowProvider>
