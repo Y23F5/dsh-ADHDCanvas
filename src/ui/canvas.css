@@ -121,7 +121,8 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 
 .ac-answer-action { display: inline-flex; vertical-align: middle; }
 .ac-answer { position: relative; }
-.ac-popup { position: absolute; display: flex; width: max-content; z-index: 4; transform: translateX(-50%); border-radius: 99px; background: var(--dsw-alias-button-floating-fill); box-shadow: var(--dsw-elevation-panel); overflow: hidden; }
+.ac-popup { position: absolute; left:50%; display:flex; flex-wrap:wrap; justify-content:center; width:max-content; max-width:100%; z-index:4; transform:translate(-50%,-100%); border-radius:14px; background:var(--dsw-alias-button-floating-fill); box-shadow:var(--dsw-elevation-panel); overflow:hidden; }
+.ac-popup[data-below=true] { transform:translateX(-50%); }
 .ac-selection { padding: 6px 11px; white-space: nowrap; font: var(--dsw-font-xs-13); background: transparent; border: 0; color: var(--dsw-alias-label-primary); cursor: pointer; }
 .ac-selection:is(:hover,:focus-visible) { background: var(--dsw-alias-button-floating-hover); }
 .ac-mark-popup { position: fixed; z-index: 1100; max-width: min(320px, 95vw); background: var(--dsw-alias-button-floating-fill); box-shadow: var(--dsw-elevation-panel); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; }
@@ -220,7 +221,6 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-meta > span:first-child { white-space:nowrap; }
 .ac-origins details { flex-basis:100%; }
 .ac-origins pre { white-space:pre-wrap; overflow-wrap:anywhere; }
-.ac-popup { max-width:calc(100% - 4px); overflow-x:auto; }
 .ac-popup .ac-selection { padding-inline:7px; }
 .ac-materials { max-height:55vh; overflow:auto; font-size:13px; }
 .ac-materials section { margin:12px 0; }
@@ -229,7 +229,6 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-card[data-rank]::before { content:attr(data-rank); position:absolute; left:-10px; top:-10px; background:var(--ac-link); color:white; border-radius:12px; min-width:22px; font:600 13px/22px system-ui; text-align:center; }
 .ac-panel .ac-merge-line path { stroke:var(--ac-link); stroke-width:2; }
 .ac-panel .ac-pending-quote { color:var(--ac-link); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; border:0; background:transparent; cursor:pointer; font-size:13px; }
-.ac-popup { left:50% !important; max-width:100%; flex-wrap:wrap; border-radius:14px; justify-content:center; }
 .ac-mark-popup { max-width:min(460px,95vw); }
 .ac-card .ac-rename { right:74px; font-size:15px; cursor:pointer; }
 .ac-title-input { width:100%; border:1px solid var(--ac-link); color:var(--ac-ink); padding:4px; border-radius:6px; background:var(--ac-bg); font:inherit; box-sizing:border-box; }

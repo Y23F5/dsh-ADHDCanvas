@@ -1,7 +1,7 @@
 import { Button, IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Source } from './Source.tsx'
 import { ActivityLog } from './ActivityLog.tsx'
-import type { ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import type { Turn } from '../core/turn.ts'
 import { ReviewedAnswer } from './Review.tsx'
 import type { AskBranch } from './Answer.tsx'
@@ -25,6 +25,8 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
   close: () => void
 }) {
   const question = separateQuestion(turn.question || attempted || '', quote)
+  const provider = canvas.sources.provider
+  const parts = useSyncExternalStore(provider.subscribe, provider.getSnapshot)?.splitQuestion?.(question.text)
   return <aside className="ac-reader" aria-label="阅读">
     <div className="ac-reader-head">
       <Button size="sm" aria-label="上一轮" disabled={!previous} onClick={() => previous && select(previous.id)}><IconChevronLeftOutlineRegular /></Button>
@@ -37,7 +39,10 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
       <Source canvas={canvas} turn={turn} />
       {quote && <button className="ac-source" title="返回原句" disabled={!previous}
         onClick={() => previous && select(previous.id, quote)}>↖ {quote.text}</button>}
-      {question.notes?.map((text, i) => <div key={i} className="ac-sent-note"><span>备注</span>{text}</div>)}
+      {question.notes?.map((text, i) => /^材料 \d+ · [^\n]+\n/.test(text)
+        ? <details className="ac-log" key={i}><summary>{text.slice(0, text.indexOf('\n'))}</summary><pre>{text.slice(text.indexOf('\n') + 1)}</pre></details>
+        : <div key={i} className="ac-sent-note"><span>备注</span>{text}</div>)}
+      {parts && <details className="ac-log"><summary>随附材料</summary><pre>{parts.attachment}</pre></details>}
       {question.annotations && <details className="ac-log ac-annotations">
         <summary>{question.annotations.length} 条 DSH 批注</summary>
         {question.annotations.map((item, i) => <div className="ac-mark-preview" key={i}>
@@ -46,7 +51,7 @@ export function Reader({ canvas, turn, quote, tools, jump, attempted, previous, 
         </div>)}
       </details>}
       {question.correction && <div className="ac-correction">{question.correction.replace(/^> /gm, '').replaceAll('**', '')}</div>}
-      {question.text && <p className="ac-ask">{question.text}</p>}
+      {question.text && <p className="ac-ask">{parts?.text ?? question.text}</p>}
       <ActivityLog steps={turn.activity} />
       <ReviewedAnswer turn={turn} canvas={canvas} jump={jump} onAsk={onAsk} />
       {turn.state === 'running' && <span className="ac-subtle" role="status">正在回答…</span>}

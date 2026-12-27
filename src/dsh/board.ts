@@ -74,7 +74,7 @@ export function createCanvas(host: Host, panel: MainPanelId) {
     const session = ownerOf(turn) as SessionId
     const store = storage.board(rootOf(session))
     const p = store.getSnapshot()
-    const note: Note = { id:'note-' + crypto.randomUUID(), from:turn, quote, text:quote.note ?? '' }
+    const note: Note = { id:'note-' + crypto.randomUUID(), from:turn, quote: locator(quote), text:quote.note ?? '' }
     const seq = host.sessions.binding(session) && host.uiConversation.binding(session).target('chat').getSnapshot()?.timeline.turns.get(Number(turn.slice(turn.lastIndexOf(':')+1)))?.start?.seq
     const history = seq === undefined ? p.history : { ...p.history, [session]:Math.min(seq,p.history?.[session] ?? Infinity) }
     store.set({ ...p, history, notes:[...(p.notes ?? []),note] })

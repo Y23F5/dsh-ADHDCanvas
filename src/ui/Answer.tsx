@@ -21,7 +21,7 @@ export function selectedPassage(container: Element | null, canvas: Canvas, id: s
 
 export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canvas; jump?: Anchor; onAsk: AskBranch }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [pick, setPick] = useState<{ anchor: Anchor; left: number; top: number }>()
+  const [pick, setPick] = useState<{ anchor: Anchor; below: boolean; top: number }>()
   const [focus, point] = useState<Anchor | undefined>(jump)
   const [missing, warn] = useState(false)
   const marks = useSyncExternalStore(canvas.marks.subscribe, canvas.marks.getSnapshot)[turn.id] ?? empty
@@ -50,10 +50,9 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
       const box = root!.getBoundingClientRect()
       const { anchor, rect } = selected
       const scale = box.width / root!.offsetWidth || 1
-      const y = (rect.top - box.top) / scale
-      const top = rect.top - 45 * scale < (root!.closest('.ac-document')?.getBoundingClientRect().top ?? 0)
-        ? (rect.bottom - box.top) / scale + 5 : y - 42
-      setPick({ anchor, top, left: Math.max(116, Math.min(box.width / scale - 116, (rect.left - box.left + rect.width / 2) / scale)) })
+      const below = rect.top - 76 * scale < (root!.closest('.ac-document')?.getBoundingClientRect().top ?? 0)
+      const top = ((below ? rect.bottom : rect.top) - box.top) / scale + (below ? 5 : -5)
+      setPick({ anchor, top, below })
     }
     document.addEventListener('selectionchange', update)
     return () => document.removeEventListener('selectionchange', update)
@@ -72,7 +71,7 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
     {missing && <p className="ac-subtle">原句已变化，可查看原回答。</p>}
     <div className="ac-answer">
       <div ref={ref} data-ac-answer><MarkdownText text={turn.answer} labels={labels} streaming={streaming} /></div>
-      {pick && <div className="ac-popup" style={{ left: pick.left, top: pick.top }} onPointerDown={e => e.preventDefault()}>
+      {pick && <div className="ac-popup" style={{ top: pick.top }} data-below={pick.below} onPointerDown={e => e.preventDefault()}>
         <MarkActions {...actions} anchor={pick.anchor} mark={marked} />
       </div>}
     </div>

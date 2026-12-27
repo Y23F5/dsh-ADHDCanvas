@@ -217,7 +217,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       const full = reviews[id]?.revised ?? card.turn.answer
       const marked = (markings[id] ?? []).filter(m => m.underline !== false).sort((a,b) => a.offset - b.offset)
         .map(m => m.text).join('\n…\n')
-      return [{ id, title: preview(title(card)).slice(0, 60), full, marked, text: marked || full }]
+      return [{ id, title: (prefs.titles?.[id] || preview(title(card))).slice(0, 60), full, marked, text: marked || full }]
     })
     if (materials.length < 2) return
     const from = materials[0]!.id
@@ -331,7 +331,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     </div>
     {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
       tools={<>{prefs.inputs?.[active.id]?.map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
-        onClick={() => select(id)}>↖ 材料 {i+1} · {preview(cards.get(id)?.turn.question ?? '来源已移除').slice(0,22)}</Button>)}
+        onClick={() => select(id)}>↖ 材料 {i+1} · {(prefs.titles?.[id] || (cards.has(id) ? preview(title(cards.get(id)!)) : '来源已移除')).slice(0,22)}</Button>)}
         <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
