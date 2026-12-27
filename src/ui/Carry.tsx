@@ -2,6 +2,7 @@ import type { Host, SessionId } from '../dsh/contract.ts'
 import { prepareSuggestion, type Suggestion } from '../core/suggest.ts'
 import { suggest } from '../dsh/suggest.ts'
 import { createContext, useEffect, useRef, useContext, useState } from 'react'
+import { EvidenceDetails, ToolResult } from './ToolResult.tsx'
 import { ReadingRow } from './ReadingRow.tsx'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { callsOf, subject } from '../core/activity.ts'
@@ -149,7 +150,7 @@ export function Carry(props:Options) {
           <label><input type="checkbox" checked={checked.includes(id)} onChange={()=>check(toggle(checked,id))}/>
             <span><small>第 {turn.number} 轮</small>{call.name} · {subject(call.input)}{advice?.evidence.some(e=>e.id===id) && <small> · 推荐</small>}</span>
           </label>
-          <details><summary>查看返回</summary><pre>{call.output}</pre></details>
+          <details><summary>查看返回</summary><ToolResult call={call} /></details>
         </section>)}
       </details>}
     </div>
@@ -186,11 +187,8 @@ export function Returned({item,cards,open,locate,detach,revised}: {
         {item.evidence.map(ev=>{
           const turn = cards.get(ev.turn)?.turn
           const call = turn && [...callsOf(turn.activity)].find(c=>c.id===ev.call && c.name===ev.name)
-          return <details className="ac-log" key={ev.turn + ':' + ev.call + ':' + ev.excerpt}>
-            <summary>{ev.name} · {call ? subject(call.input) || '工具返回' : '记录暂不可用'}</summary>
-            {ev.excerpt && <blockquote>{ev.excerpt}</blockquote>}
-            {call && <pre>{call.output}</pre>}
-          </details>
+          return <EvidenceDetails key={ev.turn + ':' + ev.call + ':' + ev.excerpt}
+            name={ev.name} call={call} excerpt={ev.excerpt} />
         })}
       </div>
     </div>

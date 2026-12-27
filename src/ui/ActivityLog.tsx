@@ -1,4 +1,5 @@
 import { memo, useEffect, useState, type ReactNode, useSyncExternalStore } from 'react'
+import { ToolResult } from './ToolResult.tsx'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { argumentsOf, callsOf, duration, subject, type Activity, type Call } from '../core/activity.ts'
 import type { Host, SessionId } from '../dsh/contract.ts'
@@ -51,7 +52,7 @@ function Step({ item }: { item: Activity }) {
       {item.children.map(child => <Step key={child.id} item={child} />)}
       {item.error && <div role="alert">{item.error}</div>}
       {item.output !== undefined && <><small>{item.status === 'error' ? '错误' : '结果'}</small>
-        <pre>{item.output || '执行结束，返回内容为空'}</pre></>}
+        <ToolResult call={item} /></>}
     </div>
   </Disclosure>
 }

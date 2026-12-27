@@ -82,3 +82,15 @@
 .ac-suggest details { margin:6px 0 0; font-size:12px; }
 .ac-suggest p { margin:6px 0; }
 .ac-carry [role=alert] { color:var(--dsw-alias-state-error-primary); }
+
+.ac-return-meta .ac-log pre, .ac-log pre.ac-file-lines, .ac-carry pre.ac-file-lines {
+  background:var(--dsw-alias-button-ghost-active-fill); padding:5px 0; margin:3px 0; border-radius:6px;
+  font:12px/1.65 ui-monospace,Consolas,monospace; max-height:min(24vh,220px); overflow:auto;
+  color:var(--dsw-alias-label-primary); white-space:pre; tab-size:4;
+}
+.ac-return-meta .ac-log pre:not(.ac-file-lines) { padding-inline:8px; white-space:pre-wrap; }
+.ac-file-lines > span { display:block; min-width:100%; width:max-content; box-sizing:border-box; padding-right:10px; }
+.ac-file-lines > span::before { content:attr(data-line); display:inline-block; min-width:2ch; padding:0 10px 0 6px; text-align:right; color:var(--dsw-alias-label-tertiary); }
+.ac-file-lines > [data-hit], .ac-return-meta mark { color:inherit; background:color-mix(in srgb,var(--ac-link) 9%,transparent); }
+.ac-return-meta .ac-log summary { font-size:12px; }
+.ac-return-meta .ac-tool-target { min-width:0; }
