@@ -77,6 +77,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     links.find(l => prefs.selected?.startsWith(l.session + ':'))?.session ?? root)
   const [selected, choose] = useState(request?.turn ?? (request ? undefined : prefs.selected))
   const [pathFocus, setPathFocus] = useState(false)
+  const [picked, pick] = useState<string[]>([])
+  const toggle = useCallback((id: string) => pick(ids => ids.includes(id) ? ids.filter(k => k !== id) : [...ids,id]), [])
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string>()
   const [composing, compose] = useState<Note>()
@@ -130,7 +132,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       }
       if (!turn) continue
       const p = store.getSnapshot()
-      store.set({ ...p, sizes: { ...p.sizes, [turn.id]: draftSize },
+      const inputs = draft.materials?.map(m => m.id)
+      store.set({ ...p, inputs: inputs?.length ? { ...p.inputs, [turn.id]: inputs } : p.inputs, sizes: { ...p.sizes, [turn.id]: draftSize },
         positions: draft.position ? { ...p.positions, [turn.id]: draft.position } : p.positions,
         folded: p.folded?.filter(id => id !== draft.from) })
       canvas.closeBranch(draft.id)
@@ -196,6 +199,29 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     read(false)
     locateDraft(canvas.branch(root, id, quote, draft))
   }, [canvas, cards, root])
+  function combine() {
+    const materials = picked.flatMap(id => {
+      const card = cards.get(id)
+      if (!card?.turn.answer || card.turn.state === 'running') return []
+      const full = reviews[id]?.revised ?? card.turn.answer
+      const marked = (markings[id] ?? []).filter(m => m.underline !== false).sort((a,b) => a.offset - b.offset)
+        .map(m => m.text).join('\n…\n')
+      return [{ id, title: preview(title(card)).slice(0, 60), full, marked, text: marked || full }]
+    })
+    if (materials.length < 2) return
+    const from = materials[0]!.id
+    const id = canvas.branch(root, from)
+    canvas.updateBranch(id, {materials})
+    const p = store.getSnapshot()
+    const ancestors = new Set(pathTo(cards,from).map(c => c.turn.id))
+    store.set({...p, folded:p.folded?.filter(k => !ancestors.has(k))})
+    focusOn(ownerOf(from))
+    choose(from)
+    locateDraft(id)
+    setPathFocus(false)
+    read(false)
+    pick([])
+  }
   function sent(id: SessionId) {
     editNote(undefined)
     reveal(undefined)
@@ -229,7 +255,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   return <div className="ac-body">
     <div className="ac-map">
-      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} notes={pathFocus ? emptyNotes : prefs.notes ?? emptyNotes}
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap canvas={canvas} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
@@ -238,6 +264,14 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         moved={(id, point) => store.set({ ...prefs, positions: { ...prefs.positions, [id]: point } })} />}
       <div className="ac-tools">
         {!history.loading && <div className="ac-context">
+          <Button size="sm" title="Ctrl 点击多个回答，沿首个节点继续" aria-pressed={!!active && picked.includes(active.id)}
+            disabled={!active?.answer || active.state === 'running'} onClick={() => active && toggle(active.id)}>
+            {picked.length ? '已选 ' + picked.length : '多选'}
+          </Button>
+          {!!picked.length && <>
+            <Button size="sm" variant="primary" disabled={picked.length < 2} onClick={combine}>合并提问</Button>
+            <Button size="sm" onClick={() => pick([])}>取消</Button>
+          </>}
           <Tooltip portal side="bottom" label="在这里记便签">
             <Button size="sm" aria-label="新建便签" onClick={addNote}><IconListPenOutlineRegular /></Button>
           </Tooltip>
@@ -265,7 +299,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
     {active && current && reading && <Reader turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
-      tools={<Versions canvas={canvas} card={current} select={select} sent={sent} />}
+      tools={<>{prefs.inputs?.[active.id]?.map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
+        onClick={() => select(id)}>↖ 材料 {i+1} · {preview(cards.get(id)?.turn.question ?? '来源已移除').slice(0,22)}</Button>)}
+        <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
       next={cards.get(current.children[0] ?? '')?.turn} select={select} close={() => read(false)}>
       {current.children.length > 1 && <Branches key={'paths:' + active.id} cards={cards} ids={current.children} select={select} />}

@@ -222,3 +222,9 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-origins pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .ac-popup { max-width:calc(100% - 4px); overflow-x:auto; }
 .ac-popup .ac-selection { padding-inline:7px; }
+.ac-materials { max-height:55vh; overflow:auto; font-size:13px; }
+.ac-materials section { margin:12px 0; }
+.ac-materials section div { display:flex; gap:5px; flex-wrap:wrap; margin:6px 0; }
+.ac-card[data-rank] { outline:2px solid var(--ac-link); }
+.ac-card[data-rank]::before { content:attr(data-rank); position:absolute; left:-10px; top:-10px; background:var(--ac-link); color:white; border-radius:12px; min-width:22px; font:600 13px/22px system-ui; text-align:center; }
+.ac-panel .ac-merge-line path { stroke:var(--ac-link); stroke-width:2; }

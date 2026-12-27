@@ -21,6 +21,7 @@ import { preview, type Turn, type TurnId } from '../core/turn.ts'
 
 type NodeData = {
   turn: Turn
+  rank: number
   question: string
   version: string
   expanded: boolean
@@ -35,6 +36,9 @@ type TurnNode = Node<NodeData, 'turn'>
 type MapNode = TurnNode | NoteNode | BranchNode
 const Actions = createContext<Pick<MapProps, 'fold' | 'pin' | 'canvas' | 'expand' | 'select' | 'branch'> | null>(null)
 type MapProps = {
+  inputs?: Record<string,string[]>
+  picked: string[]
+  toggle: (id: string) => void
   cards: VisibleCard[]
   drafts: BranchDraft[]
   branch: AskBranch
@@ -67,7 +71,7 @@ const TurnCard = memo(function TurnCard({ data, selected }: NodeProps<TurnNode>)
   const actions = useContext(Actions)!
   const small = useStore(s => s.transform[2] < .56)
   const full = data.expanded
-  return <div className="ac-card" data-active={selected || undefined} data-compact={(small && !full) || undefined} data-expanded={full || undefined}>
+  return <div className="ac-card" data-rank={data.rank || undefined} data-active={selected || undefined} data-compact={(small && !full) || undefined} data-expanded={full || undefined}>
     <Handle type="target" position={Position.Left} />
     <div className="ac-meta">
       <span>{branch && !version ? '分支 · ' : ''}第 {turn.number} 轮{version}</span>
@@ -126,7 +130,7 @@ function revealAxis(start: number, size: number, min: number, max: number) {
   return Math.min(0, max - start - size)
 }
 
-function View({ cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
+function View({ inputs, picked, toggle, cards, notes, editing, active, select, positions, moved, pins, markings, reviewed, focus, toggleFocus, tidy,
   canvas, drafts, newDraft, focused }: MapProps) {
   const flow = useReactFlow<MapNode>()
   const [nodes, setNodes, onNodesChange] = useNodesState<MapNode>([])
@@ -134,14 +138,23 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   const height = useStore(s => s.height)
   const ready = useStore(s => !!s.panZoom)
   const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean; editor?: string; expanded?: string }>(undefined)
-  const edges = useMemo<Edge[]>(() => cards.flatMap(card => card.parent ? [{
+  const edges = useMemo<Edge[]>(() => {
+    const ids = new Set(cards.map(c => c.turn.id))
+    const additional = (target: string, parent: string | undefined, sources?: string[]): Edge[] =>
+      (sources ?? []).filter(id => id !== parent && ids.has(id)).map(source => ({
+        source, target, id:source + '>' + target, ariaLabel:'汇合材料', className:'ac-merge-line', style:{strokeDasharray:'2 5'}
+      }))
+    return [...cards.flatMap(c => additional(c.turn.id,c.parent,inputs?.[c.turn.id])),
+      ...drafts.flatMap(d => additional(d.id,d.from,d.materials?.map(m => m.id))),
+      ...cards.flatMap(card => card.parent ? [{
     id: card.turn.id, style: card.branch ? { strokeDasharray: '6 5' } : undefined, source: card.parent, target: card.turn.id,
     ariaLabel: '连接到第 ' + card.turn.number + ' 轮',
     className: card.onPath ? 'ac-line-active' : '',
   }] : []).concat(notes.flatMap(n => n.from && cards.some(c => c.turn.id === n.from)
     ? [{ id: n.id, source: n.from, target: n.id, className: 'ac-note-line', style: { strokeDasharray: '3 5' }, ariaLabel: '便签来源' }]
     : [])).concat(drafts.map(d => ({ id: d.id, source: d.from, target: d.id, className: 'ac-line-active',
-      style: { strokeDasharray: '6 5' }, ariaLabel: '分支提问来源' }))), [cards, notes, drafts])
+      style: { strokeDasharray: '6 5' }, ariaLabel: '分支提问来源' })))]
+  }, [cards, notes, drafts, inputs])
   useEffect(() => {
     setNodes(previous => {
       const byId = new Map(previous.map(node => [node.id, node]))
@@ -152,7 +165,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
         const prev = item?.type === 'turn' ? item : undefined
         const point = focus ? position : positions[turn.id] ?? position
         const selected = active === turn.id
-        const data: NodeData = { turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
+        const data: NodeData = { rank:picked.indexOf(turn.id)+1, turn, expanded, question, version, hidden: hiddenCount, branch, children: children.length,
           pinned: pins.includes(turn.id), marked: markings[turn.id]?.filter(m => m.underline !== false).length ?? 0, reviewed: reviewed[turn.id]?.revised }
         if (prev?.resizing) return prev
         if (prev && prev.width === size.width && prev.height === size.height && prev.selected === selected && (Object.keys(data) as (keyof NodeData)[]).every(k => prev.data[k] === data[k]) &&
@@ -196,7 +209,7 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
       }
       return previous.length === result.length && result.every((item, i) => item === previous[i]) ? previous : result
     })
-  }, [setNodes, cards, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
+  }, [setNodes, cards, picked, active, positions, pins, markings, reviewed, focus, notes, editing, drafts, canvas, newDraft, focused])
   const center = useCallback((animated: boolean) => {
     const node = active ? flow.getNode(active) : undefined
     if (!node) return
@@ -252,7 +265,12 @@ function View({ cards, notes, editing, active, select, positions, moved, pins, m
   }, [flow, ready, width, height, nodes, active, center, focus, positions, editing])
   return <ReactFlow<MapNode>
     nodeTypes={nodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange}
-    onNodeClick={(_, n) => { if (n.type === 'turn') select(n.id) }}
+    onNodeClick={(e, n) => {
+      if (n.type !== 'turn') return
+      if (e.ctrlKey || e.metaKey || picked.length) {
+        if (n.data.turn.answer && n.data.turn.state !== 'running') toggle(n.id)
+      } else select(n.id)
+    }}
     nodesDraggable={!focus} onNodeDragStop={(_, n) => n.type === 'branch'
       ? canvas.updateBranch(n.id, { position: n.position }) : moved(n.id, n.position)}
     nodesFocusable elementsSelectable={false} edgesReconnectable={false} selectionOnDrag={false}

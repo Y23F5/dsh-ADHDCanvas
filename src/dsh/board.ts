@@ -1,3 +1,4 @@
+import type { Material } from '../core/materials.ts'
 import { createSources } from './integration.ts'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -26,6 +27,7 @@ export type BranchDraft = {
   target?: SessionId
   sending?: boolean
   error?: string
+  materials?: Material[]
   omitCorrection?: boolean
 }
 

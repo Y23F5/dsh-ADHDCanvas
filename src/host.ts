@@ -12,6 +12,7 @@ const index = z.int().nonnegative()
 const anchor = z.strictObject({ text: id, offset: index, prefix: z.string(), suffix: z.string() })
 const mark = anchor.extend({ note: id.optional(), underline: z.boolean().optional() })
 const board = z.strictObject({
+  inputs: z.record(id, z.array(id)).optional(),
   quotes: z.record(id, anchor).optional(),
   notes: z.array(z.strictObject({ id, from: id.optional(), text: z.string() })).optional(),
   positions: z.record(id, z.strictObject({ x: z.number(), y: z.number() })),

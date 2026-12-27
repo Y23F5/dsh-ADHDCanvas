@@ -3,6 +3,8 @@ import {
   Button, IconBranchOutlineRegular, IconCloseOutlineRegular, IconSendOutlineRegular, IconStopFillRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Interaction } from './ActivityLog.tsx'
+import { Materials } from './Merge.tsx'
+import { references } from '../core/materials.ts'
 import { ModelMenu } from './ModelMenu.tsx'
 import { NoteMenu } from './NoteMenu.tsx'
 import type { BranchDraft, Canvas, Draft, Note } from '../dsh/board.ts'
@@ -90,7 +92,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
         await cancel(canvas.host, session)
         return
       }
-      const text = withNotes([correction, draft.trim()].filter(Boolean).join('\n\n'), notes)
+      const text = withNotes([correction, draft.trim()].filter(Boolean).join('\n\n'), [...references(branch?.materials ?? []), ...notes])
       const target = await submit(canvas, branching && turn
         ? { kind: 'branch', turn, quote, text }
         : { kind: 'continue', id: session, turn, quote, text })
@@ -110,6 +112,8 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
     {!branch && <Interaction host={canvas.host} id={session} />}
     {(error || branch?.error) && <div role="alert">{error || branch?.error}</div>}
     <div className="ac-composer">
+      {!!branch?.materials?.length && <Materials items={branch.materials} locked={pending}
+        change={materials => canvas.updateBranch(key, { materials })} />}
       <div className="ac-attachments" ref={attachments}>
         {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
           <Button size="sm" aria-label="移除引用" disabled={pending} onClick={() => canvas.updateBranch(key, { quote: undefined })}><IconCloseOutlineRegular /></Button>
