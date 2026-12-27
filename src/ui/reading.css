@@ -34,3 +34,9 @@
 .ac-questions .ac-passage-box { padding:10px 16px; }
 .ac-questions .ac-thread-q b { color:var(--ac-link); }
 .ac-original [hidden] { display:none; }
+.ac-book[aria-hidden=true] { visibility:hidden; pointer-events:none; }
+.ac-book[aria-hidden=false] ~ :is(.ac-map,.ac-reader) { visibility:hidden; }
+.ac-excursion { display:flex; align-items:center; gap:8px; padding:5px 16px; border-bottom:1px solid var(--ac-line); background:var(--ac-bg); }
+.ac-excursion span { color:var(--ac-secondary); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; }
+.ac-excursion button { white-space:nowrap; }
+@container (max-width:520px) { .ac-excursion { gap:1px; padding-inline:4px; } }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Button, IconChevronLeftOutlineRegular, IconHubOutlineRegular, IconPlusOutlineRegular,
   IconSearchOutlineRegular, IconListPenOutlineRegular, Tooltip, Menu, IconPinOutlineRegular, IconBranchOutlineRegular,
@@ -14,6 +14,7 @@ import { useThreads } from './useThreads.ts'
 import { CanvasMap } from './Map.tsx'
 import { ReviewSwitch } from './Review.tsx'
 import { Versions } from './Versions.tsx'
+import { location as rememberPlace, resume, type Place } from './return.ts'
 import { Original } from './Original.tsx'
 import { articleFor } from '../core/reading.ts'
 import { Reader } from './Reader.tsx'
@@ -80,7 +81,15 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string>()
   const [composing, compose] = useState<Note>()
+  const body = useRef<HTMLDivElement>(null)
+  const camera = useRef<Place['camera']>(undefined)
   const [articleId, articleAt] = useState<string>()
+  const [book, keep] = useState<string>()
+  const [restoring, restore] = useState<Place>()
+  const [trail, stack] = useState<Place[]>(() => {
+    const draft = canvas.branches.getSnapshot().find(d => d.id === request?.draft)
+    return draft?.quote ? [{turn:draft.from,view:'reader',draft:draft.id,anchor:draft.quote,expanded:[]}] : []
+  })
   const [jump, reveal] = useState<Anchor>()
   const [reading, read] = useState(!!request?.turn && !request.draft)
   const [newDraft, locateDraft] = useState(request?.draft)
@@ -120,6 +129,9 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   useEffect(() => {
     for (const { turn } of cards.values()) canvas.reviews.load(turn)
   }, [canvas, cards])
+  useLayoutEffect(() => {
+    if (body.current && restoring) return resume(body.current,restoring)
+  },[restoring])
   const requested = selected && cards.get(selected)?.turn
   const locating = !!selected && !requested && history.loading
   const active = requested || (locating ? undefined : history.turns.at(-1))
@@ -149,6 +161,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       store.set({ ...p, notes: draft.parked ? p.notes?.filter(n => n.id !== draft.parked) : p.notes, inputs: inputs?.length ? { ...p.inputs, [turn.id]: inputs } : p.inputs, sizes: { ...p.sizes, [turn.id]: draftSize },
         positions: draft.position ? { ...positions, [turn.id]: draft.position } : positions,
         folded: p.folded?.filter(id => id !== draft.from) })
+      stack(prev => prev.map(p => p.draft === draft.id ? { ...p, draft:undefined } : p))
       canvas.closeBranch(draft.id)
       if (draft.from === active?.id && !reading) {
         focusOn(turn.session)
@@ -197,9 +210,14 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       ? { ...prefs.history, [active.session]: seq } : prefs.history
     if (prefs.selected !== active.id || prefs.history !== history) store.set({ ...prefs, history, selected: active.id })
   }, [active, selected, store])
+  useEffect(() => {
+    stack(prev => prev.some(p => p.draft && !branches.some(d => d.id === p.draft))
+      ? prev.filter(p => !p.draft || branches.some(d => d.id === p.draft)) : prev)
+  },[branches])
   function select(id: TurnId, anchor?: Anchor) {
     const turn = cards.get(id)?.turn
     if (!turn) return
+    restore(undefined)
     articleAt(undefined)
     editNote(undefined)
     reveal(anchor && { ...anchor })
@@ -210,6 +228,24 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       store.set({ ...prefs, folded: prefs.folded.filter(k => !ancestors.has(k)) })
     read(true)
   }
+  function goBack(index: number) {
+    const target = trail[index]
+    if (!target || !cards.has(target.turn)) return
+    stack(prev => prev.slice(0,index))
+    select(target.turn)
+    if (target.article) { keep(target.article); articleAt(target.article) }
+    if (target.view !== 'reader') read(false)
+    restore(target)
+  }
+  const depart = useCallback((turn: string, anchor: Anchor | undefined, draft: string) => {
+    const place = rememberPlace(body.current, turn, anchor, articleId, camera.current)
+    restore(undefined)
+    stack(prev => {
+      const chain = new Set(pathTo(cards,turn).map(c => c.turn.id))
+      const prior = prev.filter(p => !p.draft && p.turn !== turn && chain.has(p.turn))
+      return [...prior, {...place,draft}]
+    })
+  }, [cards,articleId])
   const branch = useCallback((id: TurnId, quote?: Mark, draft?: Draft) => {
     const turn = cards.get(id)?.turn
     if (!turn) return
@@ -219,8 +255,10 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     focusOn(turn.session)
     choose(id)
     read(false)
-    locateDraft(canvas.branch(root, id, quote, draft))
-  }, [canvas, cards, root])
+    const next = canvas.branch(root, id, quote, draft)
+    if (quote || articleId || trail.length) depart(id, quote, next)
+    locateDraft(next)
+  }, [canvas, cards, root, depart, articleId, trail.length])
   function combine() {
     const materials = picked.flatMap(id => {
       const card = cards.get(id)
@@ -273,7 +311,10 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       if (!cards.has(note.from)) return
       const existing = branches.find(d => d.parked === note.id)
       const id = existing?.id ?? canvas.branch(root, note.from, note.quote, { text: note.text, notes:[] })
-      if (!existing) canvas.updateBranch(id, { parked: note.id })
+      if (!existing) {
+        canvas.updateBranch(id, { parked: note.id })
+        depart(note.from, note.quote, id)
+      }
       const parents = new Set(pathTo(cards,note.from).map(c => c.turn.id))
       const p = store.getSnapshot()
       if (p.folded?.some(k => parents.has(k))) store.set({ ...p, folded:p.folded.filter(k => !parents.has(k)) })
@@ -292,13 +333,25 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }
   const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
-  const article = articleId ? cards.get(articleId) : undefined
-  const openOriginal = () => current && articleAt(articleFor(cards, current).turn.id)
-  return <div className="ac-body">
-    {article && <Original changeArticle={articleAt} article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
-      revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} />}
+  const article = book ? cards.get(book) : undefined
+  const openBook = (id: string) => { keep(id); articleAt(id) }
+  const openOriginal = () => current && openBook(articleFor(cards, current).turn.id)
+  const start = trail[0]
+  return <>
+    {start && !articleId && <nav className="ac-excursion">
+      {trail.length > 1 && <Button size="sm" onClick={() => goBack(trail.length-1)}>‹ 返回上一层</Button>}
+      <Button size="sm" disabled={!cards.has(start.turn)} onClick={() => goBack(0)}>
+        ↖ 回到第 {cards.get(start.turn)?.turn.number} 轮{start.anchor ? '原句' : ''}
+      </Button>
+      <span>{start.anchor?.text || captions.get(start.turn)}</span>
+      <button className="ac-origin" onClick={() => stack([])} aria-label="结束这次探索">结束</button>
+    </nav>}
+    <div className="ac-body" ref={body}>
+    {article && <div className="ac-book" aria-hidden={!articleId} inert={!articleId}>
+      <Original changeArticle={openBook} article={article} canvas={canvas} captions={captions} cards={cards} notes={parked}
+      revised={reviews} ask={branch} askNote={askNote} back={() => articleAt(undefined)} readNode={select} /></div>}
     <div className="ac-map">
-      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
+      {(all.length > 0 || !!prefs.notes?.length) && <CanvasMap camera={camera} restore={restoring} captions={captions} canvas={canvas} titles={prefs.titles} rename={rename} inputs={prefs.inputs} picked={picked} toggle={toggle} notes={pathFocus ? emptyNotes : prefs.notes?.filter(n => !drafts.some(d => d.parked === n.id)) ?? emptyNotes}
         drafts={drafts} branch={branch} newDraft={newDraft} focused={focused}
         editing={editing} ask={askNote} update={updateNote} expand={expand} cards={all} active={active?.id} select={select} positions={prefs.positions}
         pins={pins} pin={pin} fold={fold} markings={markings} reviewed={reviews}
@@ -319,8 +372,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
           <Tooltip portal side="bottom" label="在这里记便签">
             <Button size="sm" aria-label="新建便签" onClick={addNote}><IconListPenOutlineRegular /></Button>
           </Tooltip>
-          {path.length > 1 && <Button size="sm" title={label(path[0]!.turn.id)} onClick={() => select(path[0]!.turn.id)}>
-            <IconBranchOutlineRegular />回到起点
+          {!start && path.length > 1 && <Button size="sm" title={label(path[0]!.turn.id)} onClick={() => select(path[0]!.turn.id)}>
+            <IconBranchOutlineRegular />整图起点
           </Button>}
           {!!parked.length && <Menu portal open={laterOpen} onClose={() => later(false)}
             anchor={<Button size="sm" onClick={() => later(!laterOpen)}>待问 {parked.length}</Button>}
@@ -355,7 +408,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       {current.children.length > 1 && <Branches key={'paths:' + active.id} label={label} ids={current.children} select={select} />}
       {composer}
     </Reader>}
-  </div>
+    </div>
+  </>
 }
 
 export function CanvasPanel({ canvas }: { canvas: Canvas }) {

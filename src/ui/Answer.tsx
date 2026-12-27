@@ -70,7 +70,7 @@ export function Answer({ turn, canvas, jump, onAsk }: { turn: Turn; canvas: Canv
   return <>
     {missing && <p className="ac-subtle">原句已变化，可查看原回答。</p>}
     <div className="ac-answer">
-      <div ref={ref} data-ac-answer><MarkdownText text={turn.answer} labels={labels} streaming={streaming} /></div>
+      <div ref={ref} data-ac-answer={turn.id}><MarkdownText text={turn.answer} labels={labels} streaming={streaming} /></div>
       {pick && <div className="ac-popup" style={{ top: pick.top }} data-below={pick.below} onPointerDown={e => e.preventDefault()}>
         <MarkActions {...actions} anchor={pick.anchor} mark={marked} />
       </div>}
