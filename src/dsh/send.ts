@@ -6,9 +6,10 @@ import type { Turn } from '../core/turn.ts'
 import type { Canvas } from './board.ts'
 import type { Host, SessionId } from './contract.ts'
 
-type PromptOptions = { model?: ModelSelection | null; signal?: AbortSignal; after?: Turn }
+type Image = { name: string; url: string }
+type PromptOptions = { images?: Image[]; model?: ModelSelection | null; signal?: AbortSignal; after?: Turn }
 
-export async function prompt(host: Host, id: SessionId, question: string, { model, signal, after }: PromptOptions = {}) {
+export async function prompt(host: Host, id: SessionId, question: string, { model, signal, after, images = [] }: PromptOptions = {}) {
   await host.sessions.using(id, { source: 'adhdCanvas', facets: after ? { conversation: true } : undefined }, async ref => {
     const binding = await ref.ready
     const { session } = binding
@@ -28,9 +29,12 @@ export async function prompt(host: Host, id: SessionId, question: string, { mode
     if (model) await applyModel(host, id, model)
     else if (host.modelDirectories.directoryFor(id).store.getSnapshot().pending) throw Error('正在切换模型')
     signal?.throwIfAborted()
-    const receipt = session.beginSubmission({ mode: 'queue', text: question, attachments: [] })
+    const receipt = session.beginSubmission({ mode: 'queue', text: question,
+      attachments: images.map(({name,url}) => ({type:'image', value:{name,previewUrl:url}})) })
     try {
-      const result = await session.prompt([{ type: 'text', text: question }], 'queue', signal, receipt.requestId)
+      const result = await session.prompt([{ type: 'text', text: question }, ...images.map(({name,url}) => ({
+        type:'image' as const, mediaType:'image/png' as const, name, data:url.slice(url.indexOf(',')+1),
+      }))], 'queue', signal, receipt.requestId)
       if (!result.ok) throw Error(result.error.message)
     } catch (error) {
       receipt.abandon()
@@ -51,7 +55,7 @@ type Submission =
   | { kind: 'branch'; turn: Turn; text: string; quote?: Anchor }
   | { kind: 'version'; turn: Turn; quote?: Anchor }
 
-export async function submit(canvas: Canvas, action: Submission) {
+export async function submit(canvas: Canvas, action: Submission, images: Image[] = []) {
   const version = action.kind === 'version'
   const question = action.kind === 'version' ? action.turn.question : withQuote(action.text, action.quote)
   const after = (action.turn?.number ?? 0) - Number(version)
@@ -64,7 +68,7 @@ export async function submit(canvas: Canvas, action: Submission) {
       throw Error('上一条问题还在发送，请等待会话更新')
     canvas.sending.add(key)
     try {
-      await prompt(canvas.host, target, question, { after: turn })
+      await prompt(canvas.host, target, question, { after: turn, images })
       if (turn && quote) {
         const board = canvas.storage.board(canvas.rootOf(target))
         const prefs = board.getSnapshot()
@@ -81,7 +85,7 @@ export async function submit(canvas: Canvas, action: Submission) {
     target = cut >= 0
       ? await canvas.host.sessions.fork({ sessionId: source, atSeq: cut, increaseTitle: true })
       : await canvas.createInWorkspace(source)
-    await prompt(canvas.host, target, question, { model })
+    await prompt(canvas.host, target, question, { model, images })
     canvas.remember({ root: canvas.rootOf(source), session: target, from: turn.id, sourceSeq: turn.startSeq, cut, version, quote })
     canvas.sources.provider.getSnapshot()?.fork({ session: source, turn: turn.number, seq: turn.startSeq }, target)
   }

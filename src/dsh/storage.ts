@@ -106,7 +106,12 @@ export function createStorage() {
     return () => controller.abort()
   }
 
-  return { status, start, retry, save, board, links, marks, records, enabled }
+  function hasMaterials(id: string) {
+    const prefs = boards.get(id)?.getSnapshot() ?? saved.get(id)
+    return !!prefs?.notes?.some(n => n.paper)
+  }
+
+  return { status, start, retry, save, board, hasMaterials, links, marks, records, enabled }
 }
 
 export type Storage = ReturnType<typeof createStorage>

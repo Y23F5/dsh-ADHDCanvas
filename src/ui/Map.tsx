@@ -163,7 +163,7 @@ function View({ camera, restore, jump, captions, titles, inputs, picked, toggle,
   const restored = useRef<typeof restore>(undefined)
   const viewport = useRef<{ width: number; height: number; active?: string; focus: boolean; count: number; manual: boolean; editor?: string; expanded?: string }>(undefined)
   const edges = useMemo<Edge[]>(() => {
-    const ids = new Set(cards.map(c => c.turn.id))
+    const ids = new Set([...cards.map(c => c.turn.id), ...notes.filter(n=>n.paper).map(n=>n.id)])
     const additional = (target: string, parent: string | undefined, sources?: string[]): Edge[] =>
       (sources ?? []).filter(id => id !== parent && ids.has(id)).map(source => ({
         source, target, id:source + '>' + target, ariaLabel:'汇合材料', className:'ac-merge-line', style:{strokeDasharray:'2 5'}
@@ -200,17 +200,38 @@ function View({ camera, restore, jump, captions, titles, inputs, picked, toggle,
           ...size, ariaLabel: question || '继续对话',
         }
       })
-      const points = notes.length ? placeNotes(result, notes, positions) : undefined
+      const paperNotes = notes.filter(n => n.paper)
+      const points = placeNotes(result, notes.filter(n => !n.paper), positions)
+      const obstacles = [...result, ...[...points].map(([id,position]) => ({id,position,...noteSize}))]
+      for (const n of paperNotes) {
+        if (positions[n.id]) {
+          points.set(n.id, positions[n.id]!)
+          obstacles.push({id:n.id, position:positions[n.id]!, ...noteSize})
+        }
+      }
+      obstacles.sort((a,b) => a.position.y - b.position.y)
+      let y = 0
+      for (const n of paperNotes) {
+        if (points.has(n.id)) continue
+        const x = -noteSize.width - 70
+        for (const item of obstacles) {
+          if (item.position.x < x + noteSize.width + 18 && item.position.x + (item.width ?? noteSize.width) > x - 18 &&
+            item.position.y < y + noteSize.height + 20) y = Math.max(y, item.position.y + (item.height ?? noteSize.height) + 22)
+        }
+        points.set(n.id, {x, y})
+        y += noteSize.height + 22
+      }
       for (const note of notes) {
         const prev = byId.get(note.id)
-        const point = points!.get(note.id)!
+        const point = points.get(note.id)!
+        const rank = picked.indexOf(note.id)+1
         const edit = note.id === editing
-        if (prev?.type === 'note' && prev.data.note === note && prev.data.editing === edit &&
+        if (prev?.type === 'note' && prev.data.note === note && prev.data.editing === edit && prev.data.rank === rank &&
           (prev.dragging || (prev.position.x === point.x && prev.position.y === point.y))) {
           result.push(prev)
         } else {
-          result.push({ ...prev, type: 'note', ...noteSize, id: note.id, data: { note, editing: edit },
-            ariaLabel: '画布便签', position: prev?.dragging ? prev.position : point })
+          result.push({ ...prev, type: 'note', ...noteSize, id: note.id, data: { note, editing: edit, rank },
+            ariaLabel: note.paper ? note.paper.label + ' · ' + note.paper.title : '画布便签', position: prev?.dragging ? prev.position : point })
         }
       }
       if (drafts.length) {
@@ -277,7 +298,7 @@ function View({ camera, restore, jump, captions, titles, inputs, picked, toggle,
       const manual = !!Object.keys(positions).length
       viewport.current = { width, height, active, focus, count: nodes.length, manual, expanded }
       const note = editing && flow.getNode(editing)
-      if (note && last?.count !== nodes.length) {
+      if (note && last?.count !== nodes.length && !(note.type === 'note' && note.data.note.paper && nodes.length < 4)) {
         void flow.setCenter(note.position.x + noteSize.width / 2, note.position.y + noteSize.height / 2 + (active ? 0 : 74), { zoom: 1, duration: duration() })
         return
       }
@@ -285,9 +306,10 @@ function View({ camera, restore, jump, captions, titles, inputs, picked, toggle,
         (last.manual && !manual) || last.count !== nodes.length
       if (reflow) {
         const all = flow.getNodesBounds(nodes)
-        const fit = Math.min(1, (width - 64) / all.width, (height - 140) / all.height)
-        if (fit > .58) {
-          void flow.setCenter(all.x + all.width / 2, all.y + all.height / 2, { zoom: fit })
+        const reserve = active ? 0 : 205
+        const fit = Math.min(1, (width - 64) / all.width, (height - 140 - reserve) / all.height)
+        if (fit > .58 || (!active && fit > .18)) {
+          void flow.setCenter(all.x + all.width / 2, all.y + all.height / 2 + reserve / (fit * 2), { zoom: fit })
           return
         }
       }
@@ -364,7 +386,7 @@ export function CanvasMap(props: MapProps) {
   const ask = useCallback((note: Note) => handlers.current.ask(note), [])
   const branch = useCallback<AskBranch>((...args) => handlers.current.branch(...args), [])
   const actions = useMemo(() => ({ canvas, expand, fold, pin, select, branch, rename }), [canvas, expand, fold, pin, select, branch, rename])
-  const tools = useMemo(() => ({ update, ask, select }), [update, ask, select])
+  const tools = useMemo(() => ({ canvas, toggle: props.toggle, update, ask, select }), [canvas, props.toggle, update, ask, select])
   return <Actions.Provider value={actions}><NoteContext.Provider value={tools}>
     <ReactFlowProvider><View {...props} /></ReactFlowProvider>
   </NoteContext.Provider></Actions.Provider>

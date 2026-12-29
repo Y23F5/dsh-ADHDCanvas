@@ -11,7 +11,7 @@ import { editMark, locator, type Anchor, type Mark } from '../core/quote.ts'
 import type { TurnId } from '../core/turn.ts'
 import type { Host, SessionId } from './contract.ts'
 
-export type OpenRequest = { session: SessionId; turn?: TurnId; draft?: string; seq?: number; locateFrom?: TurnId }
+export type OpenRequest = { material?: string; session: SessionId; turn?: TurnId; draft?: string; seq?: number; locateFrom?: TurnId }
 export type Draft = { text: string; notes: string[] }
 export type MarkAction = {
   turn: TurnId

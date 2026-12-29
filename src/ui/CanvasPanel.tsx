@@ -20,6 +20,7 @@ import { detach, type Extract, type Destination } from '../core/extracts.ts'
 import { Original } from './Original.tsx'
 import { articleFor } from '../core/reading.ts'
 import { Reader } from './Reader.tsx'
+import { type Material } from '../core/materials.ts'
 import { Composer } from './Composer.tsx'
 
 const none: TurnId[] = []
@@ -82,7 +83,8 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const [laterOpen, later] = useState(false)
   const parked = useMemo(() => prefs.notes?.filter(n => n.quote) ?? emptyNotes, [prefs.notes])
   const [pinsOpen, openPins] = useState(false)
-  const [editing, editNote] = useState<string>()
+  const [editing, editNote] = useState<string | undefined>(request?.material)
+  const [basket, setBasket] = useState<Material[]>([])
   const [composing, compose] = useState<Note>()
   const body = useRef<HTMLDivElement>(null)
   const camera = useRef<Place['camera']>(undefined)
@@ -269,8 +271,14 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     if (quote || articleId || trail.length) depart(id, quote, next)
     locateDraft(next)
   }, [canvas, cards, root, depart, articleId, trail.length])
-  function combine() {
-    const materials = picked.flatMap(id => {
+  function combine(ids = picked) {
+    const materials = ids.flatMap<Material>(id => {
+      const paper = prefs.notes?.find(n => n.id === id)?.paper
+      if (paper) {
+        const title = paper.title + ' · 第 ' + paper.page + ' 页 · ' + paper.label
+        const text = [paper.label, paper.note].filter(Boolean).join('\n')
+        return [{id, paper, title, full:text, marked:'', text}]
+      }
       const card = cards.get(id)
       if (!card?.turn.answer || card.turn.state === 'running') return []
       const full = reviews[id]?.revised ?? card.turn.answer
@@ -278,8 +286,13 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         .map(m => m.text).join('\n…\n')
       return [{ id, title: label(id).slice(0, 60), full, marked, text: marked || full }]
     })
-    if (materials.length < 2) return
-    const from = materials[0]!.id
+    if (!materials.length) return
+    const from = materials.find(m => !m.paper)?.id ?? active?.id
+    if (!from) {
+      setBasket(old => [...old.filter(m => !ids.includes(m.id)), ...materials])
+      pick([])
+      return
+    }
     const id = canvas.branch(root, from)
     canvas.updateBranch(id, {materials})
     const p = store.getSnapshot()
@@ -306,8 +319,15 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     editNote(id => id === note.id ? undefined : id)
     const positions = { ...p.positions }
     delete positions[note.id]
-    store.set({ ...p, positions, notes })
-  }, [store])
+    const inputs = Object.fromEntries(Object.entries(p.inputs ?? {}).map(([key, values]) => [key, values.filter(id => id !== note.id)]))
+    pick(old => old.filter(id => id !== note.id))
+    setBasket(old => old.filter(m => m.id !== note.id))
+    for (const d of canvas.branches.getSnapshot()) {
+      if (!d.sending && d.materials?.some(m => m.id === note.id))
+        canvas.updateBranch(d.id, {materials:d.materials.filter(m => m.id !== note.id)})
+    }
+    store.set({ ...p, positions, notes, inputs })
+  }, [store, canvas])
   function addNote() {
     const note = { id: 'note-' + crypto.randomUUID(), from: active?.id, text: '' }
     editNote(note.id)
@@ -317,6 +337,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   }
   function askNote(note: Note) {
     articleAt(undefined)
+    if (note.paper) return combine([...new Set([...picked, note.id])])
     if (note.quote && note.from) {
       if (!cards.has(note.from)) return
       const existing = branches.find(d => d.parked === note.id)
@@ -341,7 +362,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
     editNote(undefined)
     compose({ ...note })
   }
-  const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active}
+  const composer = <Composer key={'composer:' + (active?.id ?? session)} canvas={canvas} session={session} turn={active} basket={active ? undefined : basket} setBasket={setBasket}
     leaf={!current || canFollow(current, links)} running={history.running} sent={sent} onAsk={branch} note={composing} consumed={() => compose(undefined)} />
   const article = book ? cards.get(book) : undefined
   const openBook = (id: string) => { keep(id); articleAt(id); pointAt(undefined) }
@@ -406,11 +427,14 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         {!history.loading && <div className="ac-context">
           {current && !reading && <Button size="sm" onClick={openOriginal}>按原文阅读</Button>}
           <Button size="sm" title="Ctrl 点击多个回答，沿首个节点继续" aria-pressed={!!active && picked.includes(active.id)}
-            disabled={!active?.answer || active.state === 'running'} onClick={() => active && toggle(active.id)}>
+            disabled={(!active?.answer || active.state === 'running') && !prefs.notes?.some(n => n.paper)} onClick={() => {
+              if (active?.answer && active.state !== 'running') toggle(active.id)
+              else pick(prefs.notes?.filter(n => n.paper).map(n => n.id) ?? [])
+            }}>
             {picked.length ? '已选 ' + picked.length : '多选'}
           </Button>
           {!!picked.length && <>
-            <Button size="sm" variant="primary" disabled={picked.length < 2} onClick={combine}>合并提问</Button>
+            <Button size="sm" variant="primary" disabled={picked.length < 2 && !picked.some(id => id.startsWith('paper-'))} onClick={() => combine()}>合并提问</Button>
             <Button size="sm" onClick={() => pick([])}>取消</Button>
           </>}
           <Tooltip portal side="bottom" label="在这里记便签">
@@ -444,7 +468,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
     {active && current && reading && <Reader version={showVersion} original={openOriginal} turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
-      tools={<>{prefs.inputs?.[active.id]?.map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
+      tools={<>{prefs.inputs?.[active.id]?.filter(id => !id.startsWith('paper-')).map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
         onClick={() => select(id)}>↖ 材料 {i+1} · {label(id).slice(0,22)}</Button>)}
         <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}
@@ -503,7 +527,7 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
         <IconChevronLeftOutlineRegular /> 对话
       </Button>
       <span className="ac-separator" /><strong>Canvas</strong>
-      {root && <SessionMenu host={host} links={links} list={list} current={root}
+      {root && <SessionMenu hasMaterials={canvas.storage.hasMaterials} host={host} links={links} list={list} current={root}
         select={id => { report(''); pin(id); open(undefined) }} />}
       <Tooltip label="新建画布" portal side="bottom">
         <Button size="sm" aria-label="新建画布" disabled={busy} onClick={() => void create()}><IconPlusOutlineRegular /></Button>
@@ -515,7 +539,7 @@ export function CanvasPanel({ canvas }: { canvas: Canvas }) {
       {!status.conflict && <Button size="sm" onClick={storage.retry}>重试</Button>}
     </div>}
     {error && <div role="alert">{error}</div>}
-    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.draft ?? request?.turn ?? request?.session ?? '') + ':' + (request?.locateFrom ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
+    {!status.ready ? (!status.error && <div className="ac-save-status">读取画布…</div>) : root ? <Board canvas={canvas} key={root + ':' + (request?.material ?? request?.draft ?? request?.turn ?? request?.session ?? '') + ':' + (request?.locateFrom ?? '')} root={root} request={request} onFocus={setFocus} links={lanes} running={running} /> :
       <div className="ac-empty"><IconHubOutlineRegular size={32} />
         <Button variant="primary" disabled={busy} onClick={() => void create()}>新建对话</Button>
       </div>}

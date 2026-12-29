@@ -4,7 +4,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Interaction } from './ActivityLog.tsx'
 import { Materials } from './Merge.tsx'
-import { references } from '../core/materials.ts'
+import { references, type Material } from '../core/materials.ts'
 import { ModelMenu } from './ModelMenu.tsx'
 import { NoteMenu } from './NoteMenu.tsx'
 import type { BranchDraft, Canvas, Draft, Note } from '../dsh/board.ts'
@@ -12,6 +12,7 @@ import { selectedPassage, type AskBranch } from './Answer.tsx'
 import type { SessionId } from '../dsh/contract.ts'
 import { correctionQuote, withNotes, separateQuestion } from '../core/quote.ts'
 import { evaluate } from '../core/review.ts'
+import { adapterFor } from '../dsh/library.ts'
 import { cancel, submit } from '../dsh/send.ts'
 import type { Turn } from '../core/turn.ts'
 
@@ -24,11 +25,13 @@ export type ComposerProps = {
   sent: (id: SessionId) => void
   branch?: BranchDraft
   onAsk?: AskBranch
+  basket?: Material[]
+  setBasket?: (items:Material[]) => void
   note?: Note
   consumed?: () => void
 }
 
-export function Composer({ canvas, session, turn, leaf, running, sent, branch, onAsk, note, consumed }: ComposerProps) {
+export function Composer({ canvas, session, turn, leaf, running, sent, branch, onAsk, basket, setBasket, note, consumed }: ComposerProps) {
   const source = turn?.id ?? session
   const key = branch?.id ?? source
   const [content, setContent] = useState<Draft>(() => {
@@ -60,6 +63,7 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
     const area = attachments.current
     if (area && notes.length) area.scrollTop = area.scrollHeight
   }, [notes.length])
+  const materials = branch?.materials ?? basket ?? []
   const quote = branch?.quote
   const branching = !!turn && !leaf
   const stopping = running && !branching && !branch
@@ -98,11 +102,31 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
         await cancel(canvas.host, session)
         return
       }
-      const text = withNotes([correction, draft.trim()].filter(Boolean).join('\n\n'), [...references(branch?.materials ?? []), ...notes])
+      const images: {name:string;url:string}[] = []
+      const resolved: Material[] = []
+      for (const m of materials) {
+        const ref = m.paper
+        if (!ref) { resolved.push(m); continue }
+        const part = await adapterFor(canvas, ref).resolve(ref, 'original')
+        if (ref.image && !part.url) throw Error('图片加载失败，请检查论文来源')
+        if (part.url) images.push({name:'figure-' + (images.length+1) + '.png', url:part.url})
+        const body = [part.url ? '附图 ' + images.length + ' · ' + part.text : part.text,
+          ref.note && '我的备注 · ' + ref.note].filter(Boolean).join('\n')
+        resolved.push({...m, text:body})
+      }
+      const text = withNotes([correction, draft.trim()].filter(Boolean).join('\n\n'), [...references(resolved), ...notes])
       const target = await submit(canvas, branching && turn
         ? { kind: 'branch', turn, quote, text }
-        : { kind: 'continue', id: session, turn, quote, text })
-      if (!branch) change('', [])
+        : { kind: 'continue', id: session, turn, quote, text }, images)
+      if (!branch) {
+        change('', [])
+        if (!turn && materials.length) {
+          const board = canvas.storage.board(canvas.rootOf(target))
+          const prefs = board.getSnapshot()
+          board.set({...prefs, inputs:{ ...prefs.inputs, [target + ':1']:materials.map(m => m.id) }})
+          setBasket?.([])
+        }
+      }
       sent(target)
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
@@ -113,13 +137,16 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
       setPending(false)
     }
   }
+  useEffect(() => {
+    if (basket?.length) input.current?.focus({preventScroll:true})
+  }, [basket])
   const label = stopping ? '停止回答' : branching ? '发送到新分支' : turn ? '发送追问' : '发送问题'
   return <div className="ac-composer-box">
     {!branch && <Interaction host={canvas.host} id={session} />}
     {(error || branch?.error) && <div role="alert">{error || branch?.error}</div>}
     <div className="ac-composer">
-      {!!branch?.materials?.length && <Materials items={branch.materials} locked={pending}
-        change={materials => canvas.updateBranch(key, { materials })} />}
+      {!!materials.length && <Materials canvas={canvas} items={materials} locked={pending}
+        change={items => branch ? canvas.updateBranch(key, { materials:items }) : setBasket?.(items)} />}
       <div className="ac-attachments" ref={attachments}>
         {quote && <div className="ac-quotation"><span title={quote.text}>{quote.text}</span>
           <Button size="sm" aria-label="移除引用" disabled={pending} onClick={() => canvas.updateBranch(key, { quote: undefined })}><IconCloseOutlineRegular /></Button>

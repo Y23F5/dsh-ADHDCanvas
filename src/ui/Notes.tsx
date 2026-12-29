@@ -1,18 +1,23 @@
 import { createContext, memo, useContext, useState } from 'react'
 import { Button, IconBranchOutlineRegular, IconListPenOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
-import type { Note } from '../dsh/board.ts'
+import { PaperCard } from './Paper.tsx'
+import type { Canvas, Note } from '../dsh/board.ts'
 
-export type NoteNode = Node<{ note: Note; editing: boolean }, 'note'>
+export type NoteNode = Node<{ note: Note; editing: boolean; rank: number }, 'note'>
 export const NoteContext = createContext<{
+  canvas: Canvas
+  toggle: (id: string) => void
   update: (note: Note, remove?: boolean) => void
   ask: (note: Note) => void
   select: (id: string, anchor?: Note['quote']) => void
 } | null>(null)
 
-export const Sticky = memo(function Sticky({ data: { note, editing } }: NodeProps<NoteNode>) {
+export const Sticky = memo(function Sticky({ data: { note, editing, rank } }: NodeProps<NoteNode>) {
   const actions = useContext(NoteContext)!
   const [confirm, askDelete] = useState(false)
+  if (note.paper) return <PaperCard canvas={actions.canvas} note={note} rank={rank}
+    toggle={() => actions.toggle(note.id)} ask={() => actions.ask(note)} remove={() => actions.update(note, true)} />
   return <div className="ac-note" onClick={e => e.stopPropagation()}>
     {note.from && <Handle type="target" position={Position.Left} />}
     <div className="ac-meta"><IconListPenOutlineRegular size={16} />{note.quote ? '待提问' : '便签'}

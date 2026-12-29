@@ -20,12 +20,15 @@ const extract = z.strictObject({
   targets:z.array(destination).min(1),
   evidence:z.array(z.strictObject({ turn:id, call:id, name:id, excerpt:id.optional() })),
 })
+const paper = z.strictObject({
+  provider:id, version:id, source:id, title:id, label:id, page:z.int().positive(), image:z.boolean(), note:z.string().optional(),
+})
 const board = z.strictObject({
   extracts: z.array(extract).optional(),
   titles: z.record(id,z.string().max(80)).optional(),
   inputs: z.record(id, z.array(id)).optional(),
   quotes: z.record(id, anchor).optional(),
-  notes: z.array(z.strictObject({ id, from: id.optional(), quote: mark.optional(), text: z.string() })).optional(),
+  notes: z.array(z.strictObject({ id, paper:paper.optional(), from: id.optional(), quote: mark.optional(), text: z.string() })).optional(),
   positions: z.record(id, z.strictObject({ x: z.number(), y: z.number() })),
   selected: id.optional(), history: z.record(id, index).optional(),
   folded: z.array(id).optional(), pins: z.array(id).optional(),

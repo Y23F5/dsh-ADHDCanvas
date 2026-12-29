@@ -1,4 +1,5 @@
-export type Material = { id: string; title: string; full: string; marked: string; text: string }
+import type { PaperRef } from '../dsh/paper.ts'
+export type Material = { paper?: PaperRef; id: string; title: string; full: string; marked: string; text: string }
 export function references(items: Material[]) {
   return items.map((m, i) => '材料 ' + (i + 1) + ' · ' + m.title + '\n' + m.text.trim())
 }

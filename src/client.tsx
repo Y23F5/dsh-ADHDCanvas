@@ -5,6 +5,7 @@ import base from '@xyflow/react/dist/base.css'
 import css from './ui/canvas.css'
 import reading from './ui/reading.css'
 import { createCanvas } from './dsh/board.ts'
+import { materialsAPI } from './dsh/library.ts'
 import { pluginAPI } from './dsh/integration.ts'
 import { registerChatActions } from './ui/ChatActions.tsx'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
@@ -16,7 +17,7 @@ const panel = 'adhdcanvas' as MainPanelId
 
 export function apply(ctx: Context) {
   const canvas = createCanvas(ctx, panel)
-  ctx.provide('adhdCanvas', pluginAPI(canvas))
+  ctx.provide('adhdCanvas', { ...pluginAPI(canvas), ...materialsAPI(canvas) })
   ctx.effect(canvas.storage.start, 'Canvas storage')
   ctx.effect(() => canvas.reviews.dispose, 'Canvas checks')
   ctx.effect(() => {

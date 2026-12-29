@@ -14,7 +14,9 @@ function projectTurn(session: string, location: TurnLocation, rows: ChatNode[]):
       case 'user':
       case 'steering':
         attachments ||= row.data.content.some(part => part.type === 'file' || part.type === 'image')
-        input.push(blockText(row.data.content))
+        const content = row.data.content
+        const text = content.filter(part => part.type === 'text').map(part => part.text).join('\n')
+        input.push(text && content.some(part => part.type === 'image') ? text : blockText(content))
         break
       case 'turn-tail':
       case 'assistant-step': {

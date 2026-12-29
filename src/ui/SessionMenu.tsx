@@ -7,7 +7,8 @@ import type { Link } from '../core/graph.ts'
 const display = (title:string) => title.replace(/^#{1,6}\s+/, '')
 const timestamp = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-export function SessionMenu({ host, list, links, current, select }: {
+export function SessionMenu({ host, list, links, current, select, hasMaterials }: {
+  hasMaterials: (id: string) => boolean
   host: Host
   list: SessionListState
   links: Link[]
@@ -31,7 +32,7 @@ export function SessionMenu({ host, list, links, current, select }: {
   const close = () => { toggle(false); search('') }
   const items = open ? list.ids.flatMap(id => {
     const row = list.byId[id]!
-    if (id !== current && (row.blank || archived.has(id) || nested.has(id) || row.origin === 'side' || row.origin === 'subagent')) return []
+    if (id !== current && ((row.blank && !hasMaterials(id)) || archived.has(id) || nested.has(id) || row.origin === 'side' || row.origin === 'subagent')) return []
     const space = names.get(id)
     if (filter && ![space, row.displayTitle, id].some(s => s?.toLowerCase().includes(filter))) return []
     const detail = timestamp.format(row.updatedAt)
