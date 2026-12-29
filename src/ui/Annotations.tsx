@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { usePapers } from './PaperLinks.tsx'
 import { CarryAction, type Picked } from './Carry.tsx'
 import { ownerOf } from '../core/graph.ts'
 import { sameAnchor, type Mark } from '../core/quote.ts'
@@ -32,6 +33,7 @@ export function MarkActions({ canvas, turn, anchor, mark, ask, consume, version,
   const source = canvas.sources.provider
   const Selection = useSyncExternalStore(source.subscribe, source.getSnapshot)?.Selection
   const underlined = !!mark && mark.underline !== false
+  const { choices } = usePapers(canvas, turn)
   const target = mark ?? anchor
   function action(label: string, run: () => void) {
     return <button type="button" className="ac-selection" onPointerDown={e => e.preventDefault()}
@@ -42,6 +44,7 @@ export function MarkActions({ canvas, turn, anchor, mark, ask, consume, version,
     {action(mark?.note ? '编辑备注' : noteLabel, () => canvas.markAction.set({ turn, anchor: target, ask }))}
     {action('分支提问', () => ask(target))}
     {action('稍后研究', () => canvas.park(turn, target))}
+    {!!choices.length && action('摘到论文', () => canvas.excerpt.set({turn, text:target.text, items:choices}))}
     <CarryAction turn={turn} anchor={target} consume={consume} version={version} format={format} />
     {Selection && <Selection session={ownerOf(turn)} turn={Number(turn.slice(turn.lastIndexOf(':') + 1))} text={target.text} consume={consume} />}
   </>

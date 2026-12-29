@@ -1,3 +1,4 @@
+import type { PaperRef } from './paper.ts'
 import type { Material } from '../core/materials.ts'
 import { createSources } from './integration.ts'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -37,11 +38,13 @@ export function createCanvas(host: Host, panel: MainPanelId) {
   const storage = createStorage()
   const { links, marks } = storage
   const branches = createSnapshotStore<BranchDraft[]>([])
+  const excerpt = createSnapshotStore<{turn:string; text:string; items:PaperRef[]} | undefined>(undefined)
   const markAction = createSnapshotStore<MarkAction | undefined>(undefined)
   const requested = createSnapshotStore<OpenRequest | undefined>(undefined)
   const submitted = new Map<string, { text: string; after: number }>()
   const sending = new Set<TurnId>()
   const drafts = new Map<string, Draft>()
+  const baskets = new Map<string, Material[]>()
 
   function open(request: OpenRequest) {
     requested.set(request)
@@ -109,7 +112,7 @@ export function createCanvas(host: Host, panel: MainPanelId) {
     open({ session })
   }
 
-  return { host, storage, sources: createSources(), park, reviews: createReviews(host, storage), links, marks, changeMark, markAction, requested, open, drafts, startWithNote,
+  return { host, storage, sources: createSources(), park, reviews: createReviews(host, storage), links, marks, changeMark, markAction, excerpt, requested, open, drafts, baskets, startWithNote,
     branches, branch, updateBranch, closeBranch, submitted, sending, rootOf, remember, createInWorkspace }
 }
 

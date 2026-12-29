@@ -12,6 +12,7 @@ import { selectedPassage, type AskBranch } from './Answer.tsx'
 import type { SessionId } from '../dsh/contract.ts'
 import { correctionQuote, withNotes, separateQuestion } from '../core/quote.ts'
 import { evaluate } from '../core/review.ts'
+import type { Resolved } from '../dsh/paper.ts'
 import { adapterFor } from '../dsh/library.ts'
 import { cancel, submit } from '../dsh/send.ts'
 import type { Turn } from '../core/turn.ts'
@@ -104,10 +105,25 @@ export function Composer({ canvas, session, turn, leaf, running, sent, branch, o
       }
       const images: {name:string;url:string}[] = []
       const resolved: Material[] = []
+      // Share a document load across the regions of one paper, keeping the chosen order.
+      const parts = new Map<string, Resolved>()
+      const batches = new Map<string, Material[]>()
+      for (const m of materials) if (m.paper) {
+        const key = m.paper.provider + '/' + m.paper.version
+        const batch = batches.get(key) ?? []
+        batch.push(m)
+        batches.set(key, batch)
+      }
+      for (const batch of batches.values()) {
+        await Promise.all(batch.map(async m => {
+          const ref = m.paper!
+          parts.set(m.id, await adapterFor(canvas, ref).resolve(ref, 'original'))
+        }))
+      }
       for (const m of materials) {
         const ref = m.paper
         if (!ref) { resolved.push(m); continue }
-        const part = await adapterFor(canvas, ref).resolve(ref, 'original')
+        const part = parts.get(m.id)!
         if (ref.image && !part.url) throw Error('图片加载失败，请检查论文来源')
         if (part.url) images.push({name:'figure-' + (images.length+1) + '.png', url:part.url})
         const body = [part.url ? '附图 ' + images.length + ' · ' + part.text : part.text,

@@ -4,6 +4,7 @@ import { evaluate } from '../core/review.ts'
 import type { Turn } from '../core/turn.ts'
 import type { Canvas } from '../dsh/board.ts'
 import { ActivityLog, Interaction } from './ActivityLog.tsx'
+import { PaperLinks } from './PaperLinks.tsx'
 import { Answer, type AskBranch } from './Answer.tsx'
 import type { Anchor } from '../core/quote.ts'
 
@@ -62,6 +63,7 @@ export function ReviewedAnswer({ canvas, turn, jump, onAsk, version }: { version
       </details>
     </div>}
     {turn.answer && <Answer turn={display} canvas={canvas} jump={jump} onAsk={onAsk} />}
+    <PaperLinks canvas={canvas} turn={display} />
     {canStart && !review && ref && <span className="ac-subtle">载入核实记录…</span>}
   </>
 }

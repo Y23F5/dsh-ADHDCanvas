@@ -9,6 +9,7 @@ import { materialsAPI } from './dsh/library.ts'
 import { pluginAPI } from './dsh/integration.ts'
 import { registerChatActions } from './ui/ChatActions.tsx'
 import { CanvasPanel } from './ui/CanvasPanel.tsx'
+import { PaperPin } from './ui/PaperLinks.tsx'
 import { Annotations } from './ui/Annotations.tsx'
 
 export const name = 'adhdcanvas'
@@ -29,7 +30,7 @@ export function apply(ctx: Context) {
 
   registerChatActions(ctx, canvas)
   ctx.slots.inject('shell.overlay', () => ctx.slots.register(
-    { name: 'shell.overlay', id: name }, () => <Annotations canvas={canvas} />,
+    { name: 'shell.overlay', id: name }, () => <><Annotations canvas={canvas} /><PaperPin canvas={canvas} /></>,
   ))
   ctx.slots.inject('main', () => ctx.slots.register(
     { name: 'main', key: panel }, () => <CanvasPanel canvas={canvas} />,

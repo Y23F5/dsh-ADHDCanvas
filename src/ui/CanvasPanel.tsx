@@ -84,7 +84,13 @@ function Board({ canvas, root, links, request, running, onFocus }: {
   const parked = useMemo(() => prefs.notes?.filter(n => n.quote) ?? emptyNotes, [prefs.notes])
   const [pinsOpen, openPins] = useState(false)
   const [editing, editNote] = useState<string | undefined>(request?.material)
-  const [basket, setBasket] = useState<Material[]>([])
+  const [basket, showBasket] = useState<Material[]>(() => canvas.baskets.get(root) ?? [])
+  const setBasket = useCallback((change: Material[] | ((items:Material[]) => Material[])) => {
+    const items = typeof change === 'function' ? change(canvas.baskets.get(root) ?? []) : change
+    if (items.length) canvas.baskets.set(root, items)
+    else canvas.baskets.delete(root)
+    showBasket(items)
+  }, [root, canvas])
   const [composing, compose] = useState<Note>()
   const body = useRef<HTMLDivElement>(null)
   const camera = useRef<Place['camera']>(undefined)
@@ -327,7 +333,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
         canvas.updateBranch(d.id, {materials:d.materials.filter(m => m.id !== note.id)})
     }
     store.set({ ...p, positions, notes, inputs })
-  }, [store, canvas])
+  }, [store, canvas, setBasket])
   function addNote() {
     const note = { id: 'note-' + crypto.randomUUID(), from: active?.id, text: '' }
     editNote(note.id)
@@ -426,7 +432,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       <div className="ac-tools">
         {!history.loading && <div className="ac-context">
           {current && !reading && <Button size="sm" onClick={openOriginal}>按原文阅读</Button>}
-          <Button size="sm" title="Ctrl 点击多个回答，沿首个节点继续" aria-pressed={!!active && picked.includes(active.id)}
+          <Button size="sm" title={active ? 'Ctrl 点击材料或回答，沿首个回答继续' : '选择画布上的全部论文材料'} aria-pressed={!!active && picked.includes(active.id)}
             disabled={(!active?.answer || active.state === 'running') && !prefs.notes?.some(n => n.paper)} onClick={() => {
               if (active?.answer && active.state !== 'running') toggle(active.id)
               else pick(prefs.notes?.filter(n => n.paper).map(n => n.id) ?? [])
@@ -468,7 +474,7 @@ function Board({ canvas, root, links, request, running, onFocus }: {
       {history.error && <div className="ac-error" role="alert">{history.error}</div>}
     </div>
     {active && current && reading && <Reader version={showVersion} original={openOriginal} turn={active} canvas={canvas} jump={jump} quote={current.quote} onAsk={branch}
-      tools={<>{prefs.inputs?.[active.id]?.filter(id => !id.startsWith('paper-')).map((id, i) => <Button size="sm" key={id} disabled={!cards.has(id)}
+      tools={<>{prefs.inputs?.[active.id]?.map((id, i) => !id.startsWith('paper-') && <Button size="sm" key={id} disabled={!cards.has(id)}
         onClick={() => select(id)}>↖ 材料 {i+1} · {label(id).slice(0,22)}</Button>)}
         <Versions canvas={canvas} card={current} select={select} sent={sent} /></>}
       attempted={canvas.submitted.get(session)?.after === active.number - 1 ? canvas.submitted.get(session)?.text : undefined} previous={path.at(-2)?.turn}

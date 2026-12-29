@@ -239,6 +239,15 @@ html[data-platform="darwin"]:not([data-fullscreen]) .ac-heading { padding-top: v
 .ac-origins details { flex-basis:100%; }
 .ac-origins pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .ac-popup .ac-selection { padding-inline:7px; }
+.ac-paper-links { display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; margin:12px 0; }
+.ac-paper-links button { max-width:100%; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.ac-pin-paper { max-height:58vh; overflow:auto; overflow-wrap:anywhere; }
+.ac-pin-paper blockquote { white-space:pre-wrap; border-left:2px solid var(--dsw-alias-state-business-primary); margin:0; padding:2px 12px; max-height:20vh; overflow:auto; }
+.ac-pin-paper p { color:var(--dsw-alias-label-secondary); margin:14px 0 6px; }
+.ac-pin-paper section { padding:10px 0; border-top:1px solid var(--dsw-alias-border-l2); }
+.ac-pin-paper section button { color:inherit; background:none; border:none; font:inherit; text-align:left; font-weight:600; padding:4px 0; cursor:pointer; }
+.ac-pin-paper label { cursor:pointer; display:flex; align-items:center; gap:8px; padding:5px 0; }
+.ac-pin-paper input { accent-color:var(--dsw-alias-state-business-primary); }
 .ac-materials { max-height:55vh; overflow:auto; font-size:13px; }
 .ac-materials section { margin:12px 0; }
 .ac-materials section div { display:flex; gap:5px; flex-wrap:wrap; margin:6px 0; }
