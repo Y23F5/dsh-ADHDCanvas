@@ -2,6 +2,8 @@
 
 在 DeepSeek Harness Desktop 里从原句分支追问，把两条思路汇成一个新问题，再把读懂的解释带回原句旁。
 
+[**下载安装包**](https://github.com/Y23F5/dsh-ADHDCanvas/releases)　·　DSH Desktop 0.4.x
+
 ![一句关于散射的解释引出天空和日落两条追问，随后合并提问（操作示意）](./media/overview.svg)
 
 [打开画布](#打开画布)　·　[两条追问如何汇合](#两条追问如何汇合)　·　[回到原文](#回到原文)　·　[MIT](./LICENSE)
@@ -11,17 +13,19 @@
 从 DSH 侧栏进入 **Canvas**，或在会话顶部点 **在 Canvas 中打开**。已经读到某一轮回答时，点回答下方的 **在画布中定位** 就能直接跳过去。
 
 <details>
-<summary>安装说明 · 已有 .tgz 文件</summary>
+<summary>在 DSH Desktop 中安装</summary>
 
-适用范围为 DSH `>=0.4.0-rc.1 <0.5.0-0`。独立安装包尚未发布。
+适用范围为 DSH `>=0.4.0-rc.1 <0.5.0-0`。
 
-打开一次 Desktop，完成初始化后从应用菜单完全退出。在安装包所在目录运行以下命令，文件名以手头的包为准。
+在 [Releases](https://github.com/Y23F5/dsh-ADHDCanvas/releases) 找到 `dsh-adhdcanvas.tgz`，右键复制下载链接，在 Desktop 的 **插件 → 添加插件** 中粘贴并确认。若已下载到电脑，也可以粘贴文件的完整路径。
+
+用命令行安装时，先初始化 Desktop 并从应用菜单退出，在下载目录中运行以下命令，再重新打开 Desktop。
 
 ```powershell
-dsh plugin --profile desktop add .\dsh-adhdcanvas-0.4.1.tgz
+dsh plugin --profile desktop add .\dsh-adhdcanvas.tgz
 ```
 
-重新打开 Desktop 即可。Windows 终端找不到 `dsh` 时，可改用 Desktop 安装目录下的 `resources\runtime\cli\bin\dsh.cmd`。参见 [Desktop 插件管理说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md)。
+Windows 终端找不到 `dsh` 时，可改用 Desktop 安装目录下的 `resources\runtime\cli\bin\dsh.cmd`。参见 [Desktop 插件管理说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/desktop/README.zh.md)。
 
 </details>
 

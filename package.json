@@ -2,7 +2,33 @@
   "name": "dsh-adhdcanvas",
   "displayName": "dsh-ADHDCanvas",
   "version": "0.4.1",
-  "private": true,
+  "author": "Y23F5",
+  "homepage": "https://github.com/Y23F5/dsh-ADHDCanvas#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Y23F5/dsh-ADHDCanvas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Y23F5/dsh-ADHDCanvas/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "adhd",
+    "conversation-tree",
+    "mind-map",
+    "visual-thinking",
+    "canvas",
+    "annotation",
+    "对话画布",
+    "分支阅读",
+    "划线",
+    "思维导图"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "engines": {
     "dsh": ">=0.4.0-rc.1 <0.5.0-0"
