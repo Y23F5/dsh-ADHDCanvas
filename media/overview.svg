@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="356" viewBox="0 0 960 356" role="img" aria-labelledby="name caption" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="name">从原句出发，带着两个问题回来</title>
+<desc id="caption">从波长和散射这句话引出两条追问，选择两轮回答后合并提问。</desc>
+<rect x="0.5" y="0.5" width="959" height="355" rx="20" fill="#f6f4fc" stroke="#dbd6ec"/>
+<defs><pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1" fill="#e0d9ee"/></pattern></defs>
+<rect x="1" y="1" width="958" height="354" rx="20" fill="url(#grid)"/>
+<path d="M280 178C313 178 308 95 348 95M280 178C313 178 308 261 348 261M622 95C663 95 652 178 691 178M622 261C663 261 652 178 691 178" stroke="#8a72bd" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="25" y="97" width="255" height="162" rx="15" fill="white" stroke="#c8bbe4"/>
+<g transform="translate(47 117) scale(0.87)"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2ZM7 9h10m-10 4h6" stroke="#6c519d" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="77" y="134" font-size="16" fill="#6c519d" font-weight="bold">原文</text>
+<text x="47" y="178" font-size="19" fill="#192f43" font-weight="bold">为什么天空是蓝色的？</text>
+<rect x="45" y="198" width="204" height="32" rx="5" fill="#ebe6fa"/>
+<text x="53" y="220" font-size="18" fill="#49336f">波长越短，散射越强。</text>
+<path d="M48 229h197" stroke="#8a72bd" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="348" y="39" width="274" height="112" rx="14" fill="#fff" stroke="#baa8e1"/>
+<text x="371" y="77" font-size="16" fill="#6c519d" font-weight="bold">追问  01</text>
+<text x="371" y="117" font-size="19" fill="#192f43" font-weight="bold">那天空为什么不显紫色？</text>
+<rect x="348" y="205" width="274" height="112" rx="14" fill="#fff" stroke="#baa8e1"/>
+<text x="371" y="243" font-size="16" fill="#6c519d" font-weight="bold">追问  02</text>
+<text x="371" y="283" font-size="19" fill="#192f43" font-weight="bold">日落时太阳为什么发红？</text>
+<rect x="691" y="97" width="244" height="162" rx="15" fill="#41355e"/>
+<g transform="translate(713 118) scale(0.89)"><path d="M9 5h6m-3 0v8m-7 3v-3h14v3M9 2h6v6H9ZM2 16h6v6H2Zm14 0h6v6h-6Z" stroke="#dfceff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="745" y="135" font-size="16" fill="#e4d6ff" font-weight="bold">合并提问</text>
+<text x="713" y="180" font-size="21" fill="#fff" font-weight="bold">能用同一张图解释</text>
+<text x="713" y="214" font-size="21" fill="#fff" font-weight="bold">这两个现象吗？</text>
+<circle cx="280" cy="178" r="6" fill="#8a72bd"/>
+<circle cx="280" cy="178" r="3" fill="#fff"/>
+<circle cx="348" cy="95" r="6" fill="#8a72bd"/>
+<circle cx="348" cy="95" r="3" fill="#fff"/>
+<circle cx="348" cy="261" r="6" fill="#8a72bd"/>
+<circle cx="348" cy="261" r="3" fill="#fff"/>
+<circle cx="622" cy="95" r="6" fill="#8a72bd"/>
+<circle cx="622" cy="95" r="3" fill="#fff"/>
+<circle cx="622" cy="261" r="6" fill="#8a72bd"/>
+<circle cx="622" cy="261" r="3" fill="#fff"/>
+<circle cx="691" cy="178" r="6" fill="#8a72bd"/>
+<circle cx="691" cy="178" r="3" fill="#fff"/>
+</svg>

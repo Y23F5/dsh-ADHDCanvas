@@ -6,3 +6,10 @@ dist/
 output/
 *.log
 .env*
+*.zip
+*.tar
+*.7z
+*.exe
+*.dll
+*.msi
+*.pdb
